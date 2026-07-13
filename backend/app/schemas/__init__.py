@@ -56,6 +56,18 @@ from .meal_plan import (
     DayMeals,
     MonthCalendar,
     MealTypeEnum,
+    # 장보기 목록 자동 생성
+    ShoppingListIngredient,
+    GenerateShoppingListRequest,
+    GenerateShoppingListResponse,
+    # 식단 템플릿
+    MealTemplateCreate,
+    MealTemplateUpdate,
+    MealTemplateItemCreate,
+    MealTemplateItemResponse,
+    MealTemplateResponse,
+    MealTemplateList,
+    ApplyTemplateRequest,
 )
 from .fridge import (
     FridgeItemCreate,
@@ -175,6 +187,18 @@ __all__ = [
     "DayMeals",
     "MonthCalendar",
     "MealTypeEnum",
+    # Shopping List Generation
+    "ShoppingListIngredient",
+    "GenerateShoppingListRequest",
+    "GenerateShoppingListResponse",
+    # Meal Template
+    "MealTemplateCreate",
+    "MealTemplateUpdate",
+    "MealTemplateItemCreate",
+    "MealTemplateItemResponse",
+    "MealTemplateResponse",
+    "MealTemplateList",
+    "ApplyTemplateRequest",
     # Fridge
     "FridgeItemCreate",
     "FridgeItemUpdate",

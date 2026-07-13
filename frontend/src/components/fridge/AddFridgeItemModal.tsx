@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Button, Input, Select } from "@/components/ui";
+import { IngredientSearch } from "@/components/recipe";
 import { FridgeItemCreate } from "@/types";
-import { ingredientsApi } from "@/lib/api";
 
-interface IngredientOption {
+interface RecentIngredient {
   id: number;
   name: string;
   category?: string | null;
+  storage_location?: string | null;
+  unit?: string | null;
 }
 
 interface AddFridgeItemModalProps {
@@ -23,6 +25,62 @@ const STORAGE_OPTIONS = [
   { value: "실온", label: "🏠 실온" },
 ];
 
+const UNIT_OPTIONS = [
+  { value: "g", label: "g" },
+  { value: "kg", label: "kg" },
+  { value: "ml", label: "ml" },
+  { value: "L", label: "L" },
+  { value: "개", label: "개" },
+  { value: "알", label: "알" },
+  { value: "장", label: "장" },
+  { value: "줄기", label: "줄기" },
+  { value: "큰술", label: "큰술" },
+  { value: "작은술", label: "작은술" },
+  { value: "컵", label: "컵" },
+  { value: "꼬집", label: "꼬집" },
+  { value: "팩", label: "팩" },
+  { value: "봉", label: "봉" },
+  { value: "병", label: "병" },
+  { value: "통", label: "통" },
+  { value: "번", label: "번" },
+];
+
+const RECENT_INGREDIENTS_KEY = "recentFridgeIngredients";
+const MAX_RECENT_ITEMS = 8;
+
+// 최근 추가한 재료 저장
+function saveRecentIngredient(ingredient: RecentIngredient) {
+  try {
+    const stored = localStorage.getItem(RECENT_INGREDIENTS_KEY);
+    let recent: RecentIngredient[] = stored ? JSON.parse(stored) : [];
+
+    // 중복 제거
+    recent = recent.filter((r) => r.id !== ingredient.id);
+
+    // 맨 앞에 추가
+    recent.unshift(ingredient);
+
+    // 최대 개수 제한
+    if (recent.length > MAX_RECENT_ITEMS) {
+      recent = recent.slice(0, MAX_RECENT_ITEMS);
+    }
+
+    localStorage.setItem(RECENT_INGREDIENTS_KEY, JSON.stringify(recent));
+  } catch (err) {
+    console.error("최근 재료 저장 실패:", err);
+  }
+}
+
+// 최근 추가한 재료 불러오기
+function getRecentIngredients(): RecentIngredient[] {
+  try {
+    const stored = localStorage.getItem(RECENT_INGREDIENTS_KEY);
+    return stored ? JSON.parse(stored) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function AddFridgeItemModal({ isOpen, onClose, onSubmit }: AddFridgeItemModalProps) {
   const [formData, setFormData] = useState<FridgeItemCreate>({
     custom_name: "",
@@ -34,85 +92,69 @@ export function AddFridgeItemModal({ isOpen, onClose, onSubmit }: AddFridgeItemM
     memo: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [ingredientName, setIngredientName] = useState("");
+  const [selectedIngredientId, setSelectedIngredientId] = useState<number | undefined>();
 
-  // 자동완성 관련
-  const [searchText, setSearchText] = useState("");
-  const [suggestions, setSuggestions] = useState<IngredientOption[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedIngredient, setSelectedIngredient] = useState<IngredientOption | null>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const suggestionsRef = useRef<HTMLDivElement>(null);
+  // 최근 재료
+  const [recentIngredients, setRecentIngredients] = useState<RecentIngredient[]>([]);
 
-  // 검색어 변경 시 자동완성
+  // 모달 열릴 때 최근 재료 로드
   useEffect(() => {
-    const searchIngredients = async () => {
-      if (searchText.length < 1) {
-        setSuggestions([]);
-        return;
-      }
+    if (isOpen) {
+      setRecentIngredients(getRecentIngredients());
+    }
+  }, [isOpen]);
 
-      try {
-        const results = await ingredientsApi.search(searchText);
-        setSuggestions(results);
-      } catch (err) {
-        console.error("검색 실패:", err);
-      }
-    };
-
-    const debounce = setTimeout(searchIngredients, 200);
-    return () => clearTimeout(debounce);
-  }, [searchText]);
-
-  // 외부 클릭 시 자동완성 닫기
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        suggestionsRef.current &&
-        !suggestionsRef.current.contains(e.target as Node) &&
-        searchInputRef.current &&
-        !searchInputRef.current.contains(e.target as Node)
-      ) {
-        setShowSuggestions(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const handleSelectIngredient = (ingredient: IngredientOption) => {
-    setSelectedIngredient(ingredient);
-    setSearchText(ingredient.name);
+  const handleIngredientChange = (name: string, ingredient?: { id: number }) => {
+    const ingredientId = ingredient?.id;
+    setIngredientName(name);
+    setSelectedIngredientId(ingredientId);
     setFormData({
       ...formData,
-      ingredient_id: ingredient.id,
-      custom_name: undefined,
+      ingredient_id: ingredientId,
+      custom_name: ingredientId ? undefined : name,
     });
-    setShowSuggestions(false);
   };
 
-  const handleSearchTextChange = (text: string) => {
-    setSearchText(text);
-    setSelectedIngredient(null);
+  const handleSelectRecentIngredient = (recent: RecentIngredient) => {
+    setIngredientName(recent.name);
+    setSelectedIngredientId(recent.id);
     setFormData({
       ...formData,
-      ingredient_id: undefined,
-      custom_name: text,
+      ingredient_id: recent.id,
+      custom_name: undefined,
+      storage_location: recent.storage_location || "냉장",
+      unit: recent.unit || "",
     });
-    setShowSuggestions(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchText.trim()) return;
+    if (!ingredientName.trim()) return;
 
     setIsSubmitting(true);
     try {
+      // 빈 문자열을 undefined로 변환하여 백엔드 validation 에러 방지
       await onSubmit({
-        ...formData,
-        custom_name: selectedIngredient ? undefined : searchText,
+        ingredient_id: selectedIngredientId,
+        custom_name: selectedIngredientId ? undefined : ingredientName,
+        quantity: formData.quantity || undefined,
+        unit: formData.unit || undefined,
+        storage_location: formData.storage_location || undefined,
         expiry_date: formData.expiry_date || undefined,
+        memo: formData.memo || undefined,
       });
+
+      // 최근 재료에 저장
+      if (selectedIngredientId) {
+        saveRecentIngredient({
+          id: selectedIngredientId,
+          name: ingredientName,
+          storage_location: formData.storage_location,
+          unit: formData.unit,
+        });
+      }
+
       handleClose();
     } catch (err) {
       alert("추가 중 오류가 발생했습니다");
@@ -131,9 +173,8 @@ export function AddFridgeItemModal({ isOpen, onClose, onSubmit }: AddFridgeItemM
       expiry_date: "",
       memo: "",
     });
-    setSearchText("");
-    setSelectedIngredient(null);
-    setSuggestions([]);
+    setIngredientName("");
+    setSelectedIngredientId(undefined);
     onClose();
   };
 
@@ -141,61 +182,47 @@ export function AddFridgeItemModal({ isOpen, onClose, onSubmit }: AddFridgeItemM
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4">
-        <div className="p-4 border-b">
-          <h2 className="text-lg font-bold">재료 추가</h2>
+      <div className="bg-white shadow-soft-lg w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto border border-neutral-200">
+        <div className="p-4 border-b border-neutral-200">
+          <h2 className="text-lg font-bold text-neutral-900">재료 추가</h2>
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 space-y-4">
-          {/* 재료 검색 (자동완성) */}
-          <div className="relative">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              재료 이름
-            </label>
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchText}
-              onChange={(e) => handleSearchTextChange(e.target.value)}
-              onFocus={() => setShowSuggestions(true)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-              placeholder="재료를 검색하세요 (예: 양파)"
-              required
-            />
-            {selectedIngredient && (
-              <span className="absolute right-3 top-8 text-green-500 text-sm">
-                ✓
-              </span>
-            )}
-
-            {/* 자동완성 드롭다운 */}
-            {showSuggestions && suggestions.length > 0 && (
-              <div
-                ref={suggestionsRef}
-                className="absolute z-10 w-full mt-1 bg-white border rounded-lg shadow-lg max-h-48 overflow-y-auto"
-              >
-                {suggestions.map((ing) => (
+          {/* 자주 쓰는 재료 (최근 추가) */}
+          {recentIngredients.length > 0 && !ingredientName && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                최근 추가한 재료
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {recentIngredients.map((recent) => (
                   <button
-                    key={ing.id}
+                    key={recent.id}
                     type="button"
-                    onClick={() => handleSelectIngredient(ing)}
-                    className="w-full text-left px-3 py-2 hover:bg-gray-100 flex justify-between items-center"
+                    onClick={() => handleSelectRecentIngredient(recent)}
+                    className={`px-3 py-1.5 text-sm transition ${
+                      selectedIngredientId === recent.id
+                        ? "bg-neutral-900 text-white"
+                        : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+                    }`}
                   >
-                    <span>{ing.name}</span>
-                    {ing.category && (
-                      <span className="text-xs text-gray-400">{ing.category}</span>
-                    )}
+                    {recent.name}
                   </button>
                 ))}
               </div>
-            )}
+            </div>
+          )}
 
-            {/* 새 재료 안내 */}
-            {showSuggestions && searchText.length > 0 && suggestions.length === 0 && (
-              <div className="absolute z-10 w-full mt-1 bg-gray-50 border rounded-lg px-3 py-2 text-sm text-gray-600">
-                "{searchText}" - 새 재료로 추가됩니다
-              </div>
-            )}
+          {/* 재료 검색 - IngredientSearch 컴포넌트 사용 */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-1">
+              재료 이름
+            </label>
+            <IngredientSearch
+              value={ingredientName}
+              onChange={handleIngredientChange}
+              placeholder="재료를 검색하세요 (예: 양파)"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -203,13 +230,14 @@ export function AddFridgeItemModal({ isOpen, onClose, onSubmit }: AddFridgeItemM
               label="수량"
               value={formData.quantity || ""}
               onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-              placeholder="예: 3"
+              placeholder="예: 500"
             />
-            <Input
+            <Select
               label="단위"
+              options={UNIT_OPTIONS}
               value={formData.unit || ""}
               onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-              placeholder="예: 개"
+              placeholder="선택"
             />
           </div>
 
@@ -228,11 +256,11 @@ export function AddFridgeItemModal({ isOpen, onClose, onSubmit }: AddFridgeItemM
           />
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">메모</label>
+            <label className="block text-sm font-medium text-neutral-700 mb-1">메모</label>
             <textarea
               value={formData.memo || ""}
               onChange={(e) => setFormData({ ...formData, memo: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="w-full px-3 py-2 border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-neutral-900"
               rows={2}
               placeholder="메모"
             />

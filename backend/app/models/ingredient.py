@@ -43,6 +43,13 @@ class Ingredient(BaseModel):
     saturated_fat: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)  # 포화지방 (g)
     cholesterol: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)  # 콜레스테롤 (mg)
 
+    # 가격 정보
+    price_per_unit: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)  # 단위당 가격 (원)
+    price_unit: Mapped[str | None] = mapped_column(String(20), nullable=True)  # 가격 기준 단위 (예: 100g, 1개)
+
+    # 기본 단위 (레시피에서 사용할 때)
+    default_unit: Mapped[str | None] = mapped_column(String(20), nullable=True)  # 예: g, ml, 큰술, 개
+
     # Relationships
     recipe_ingredients: Mapped[list["RecipeIngredient"]] = relationship(
         back_populates="ingredient"

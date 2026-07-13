@@ -10,7 +10,7 @@ from app.schemas.cart import (
     ShoppingLinkList,
 )
 from app.schemas.user import UserResponse, UserList, AdminUserUpdate
-from app.schemas.ingredient import IngredientResponse, IngredientList, IngredientCreate, IngredientUpdate
+from app.schemas.ingredient import IngredientWithNutrition, IngredientListWithNutrition, IngredientCreate, IngredientUpdate, IngredientResponse
 
 router = APIRouter()
 
@@ -64,6 +64,34 @@ def create_shopping_link(
         raise HTTPException(status_code=404, detail="재료를 찾을 수 없습니다")
 
     link = shopping_link_crud.create_link(db, obj_in=link_data)
+
+    # 쇼핑 링크의 가격 정보로 재료의 price_per_unit 업데이트
+    if link_data.price and link_data.quantity and link_data.unit:
+        price = link_data.price
+        quantity = link_data.quantity
+        unit = link_data.unit
+
+        # 기준 단위당 가격 계산
+        is_weight = unit in ["g", "kg", "ml", "L"]
+        if is_weight:
+            # g/ml 단위: 100g당/100ml당 가격 계산
+            quantity_in_base = quantity
+            if unit == "kg":
+                quantity_in_base = quantity * 1000
+            if unit == "L":
+                quantity_in_base = quantity * 1000
+            price_per_unit = (price / quantity_in_base) * 100
+            price_unit = "100ml" if unit in ["ml", "L"] else "100g"
+        else:
+            # 개/팩/단 등: 1개당 가격 계산
+            price_per_unit = price / quantity
+            price_unit = f"1{unit}"
+
+        # 재료 가격 정보 업데이트
+        ingredient.price_per_unit = round(price_per_unit, 2)
+        ingredient.price_unit = price_unit
+        db.commit()
+        db.refresh(ingredient)
 
     return ShoppingLinkResponse(
         id=link.id,
@@ -125,9 +153,41 @@ def delete_shopping_link(
     shopping_link_crud.remove(db, id=link_id)
 
 
+@router.get("/ingredients/{ingredient_id}/shopping-links", response_model=list[ShoppingLinkResponse])
+def get_ingredient_shopping_links(
+    ingredient_id: int,
+    db: DbSession,
+    current_admin: CurrentAdmin,
+):
+    """재료별 쇼핑 링크 조회 (관리자)"""
+    ingredient = ingredient_crud.get(db, id=ingredient_id)
+    if not ingredient:
+        raise HTTPException(status_code=404, detail="재료를 찾을 수 없습니다")
+
+    links = shopping_link_crud.get_by_ingredient(db, ingredient_id=ingredient_id, active_only=False)
+
+    return [
+        ShoppingLinkResponse(
+            id=link.id,
+            ingredient_id=link.ingredient_id,
+            ingredient_name=ingredient.name,
+            shop_type=link.shop_type,
+            shop_name=link.shop_name,
+            shop_url=link.shop_url,
+            product_name=link.product_name,
+            price=link.price,
+            unit=link.unit,
+            is_active=link.is_active,
+            created_at=link.created_at,
+            updated_at=link.updated_at,
+        )
+        for link in links
+    ]
+
+
 # =============== 재료 관리 ===============
 
-@router.get("/ingredients", response_model=IngredientList)
+@router.get("/ingredients", response_model=IngredientListWithNutrition)
 def get_ingredients(
     db: DbSession,
     current_admin: CurrentAdmin,
@@ -135,23 +195,36 @@ def get_ingredients(
     search: str | None = Query(None, description="재료명 검색"),
     category: str | None = Query(None, description="카테고리 필터"),
 ):
-    """재료 목록 조회 (관리자)"""
+    """재료 목록 조회 (관리자) - 영양정보 포함"""
     if search:
-        items = ingredient_crud.search(db, q=search, category=category, limit=pagination.limit)
-        total = len(items)
+        items = ingredient_crud.search(db, keyword=search, category=category, limit=pagination.limit)
+        total = ingredient_crud.count_with_filters(db, search=search, category=category)
     elif category:
         items = ingredient_crud.get_by_category(db, category=category)
-        total = len(items)
+        total = ingredient_crud.count_with_filters(db, category=category)
     else:
         items = ingredient_crud.get_multi(db, skip=pagination.skip, limit=pagination.limit)
-        total = len(items)  # TODO: get_count 추가
+        total = ingredient_crud.count(db)
 
-    return IngredientList(
+    return IngredientListWithNutrition(
         items=[
-            IngredientResponse(
+            IngredientWithNutrition(
                 id=item.id,
                 name=item.name,
                 category=item.category,
+                serving_size=item.serving_size,
+                calories=item.calories,
+                carbohydrates=item.carbohydrates,
+                protein=item.protein,
+                fat=item.fat,
+                sodium=item.sodium,
+                sugar=item.sugar,
+                fiber=item.fiber,
+                saturated_fat=item.saturated_fat,
+                cholesterol=item.cholesterol,
+                price_per_unit=item.price_per_unit,
+                price_unit=item.price_unit,
+                default_unit=item.default_unit,
                 created_at=item.created_at,
                 updated_at=item.updated_at,
             )
@@ -218,7 +291,15 @@ def delete_ingredient(
     if not ingredient:
         raise HTTPException(status_code=404, detail="재료를 찾을 수 없습니다")
 
-    ingredient_crud.remove(db, id=ingredient_id)
+    try:
+        ingredient_crud.delete(db, id=ingredient_id)
+    except Exception as e:
+        # 외래키 제약조건 등으로 삭제 실패
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="이 재료는 레시피, 저장고, 장바구니 등에서 사용 중이어서 삭제할 수 없습니다. 먼저 해당 데이터를 삭제해주세요."
+        )
 
 
 # =============== 회원 관리 ===============
@@ -245,7 +326,7 @@ def get_users(
     )
 
     return UserList(
-        items=[
+        users=[
             UserResponse(
                 id=u.id,
                 email=u.email,
@@ -264,6 +345,8 @@ def get_users(
             for u in users_list
         ],
         total=total,
+        page=(pagination.skip // pagination.limit) + 1,
+        per_page=pagination.limit,
     )
 
 

@@ -13,6 +13,7 @@ DifficultyType = Literal["쉬움", "보통", "어려움"]
 # Cooking Step
 class CookingStepBase(BaseSchema):
     step_number: int = Field(ge=1)
+    title: str | None = None
     description: str
     image_url: str | None = None
     tip: str | None = None
@@ -24,6 +25,7 @@ class CookingStepCreate(CookingStepBase):
 
 class CookingStepUpdate(BaseSchema):
     step_number: int | None = None
+    title: str | None = None
     description: str | None = None
     image_url: str | None = None
     tip: str | None = None
@@ -63,6 +65,7 @@ class RecipeUpdate(BaseSchema):
 
 class RecipeResponse(RecipeBase, TimestampSchema):
     id: int
+    user_id: int | None = None
     category: CategoryList | None = None
     steps: list[CookingStepResponse] = []
     recipe_ingredients: list[RecipeIngredientResponse] = []
@@ -75,6 +78,8 @@ class RecipeList(BaseSchema):
     difficulty: DifficultyType | None = None
     image_url: str | None = None
     category: CategoryList | None = None
+    total_calories: int | None = None  # 총 칼로리 (kcal)
+    total_cost: int | None = None  # 총 비용 (원)
 
 
 class RecipeSearchParams(BaseSchema):

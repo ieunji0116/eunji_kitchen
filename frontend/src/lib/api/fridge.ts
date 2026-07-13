@@ -50,6 +50,67 @@ export const fridgeApi = {
     apiClient.get<FridgeByStatus>("/fridge/by-status"),
 
   // 상태 변경
-  updateStatus: (id: number, data: { item_status: FridgeItemStatus; expiry_date?: string | null }) =>
-    apiClient.patch<FridgeItem>(`/fridge/${id}/status`, data),
+  updateStatus: (id: number, status: FridgeItemStatus) =>
+    apiClient.patch<FridgeItem>(`/fridge/${id}/status`, { status }),
+
+  // 유통기한 임박 알림 + 레시피 추천
+  getExpiringAlert: (days: number = 3) =>
+    apiClient.get<ExpiringAlertResponse>("/fridge/expiring-alert", { days }),
+
+  // 먼저 사용해야 할 재료 대시보드
+  getUseFirst: () =>
+    apiClient.get<UseFirstResponse>("/fridge/use-first"),
 };
+
+// 유통기한 알림 응답 타입
+export interface ExpiringAlertItem {
+  fridge_item: {
+    id: number;
+    name: string;
+    quantity: string | null;
+    unit: string | null;
+    expiry_date: string;
+    days_left: number | null;
+    storage_location: string | null;
+  };
+  urgency: "urgent" | "warning";
+  message: string;
+  recommended_recipes: {
+    recipe_id: number;
+    recipe_title: string;
+    recipe_image: string | null;
+    cooking_time: number | null;
+    difficulty: string | null;
+  }[];
+}
+
+export interface ExpiringAlertResponse {
+  alert_count: number;
+  message: string;
+  items: ExpiringAlertItem[];
+}
+
+export interface UseFirstResponse {
+  summary: {
+    expiring_count: number;
+    expired_count: number;
+    total_alert: number;
+  };
+  expiring_soon: {
+    id: number;
+    name: string;
+    quantity: string | null;
+    expiry_date: string;
+    days_left: number | null;
+    storage_location: string | null;
+  }[];
+  expired: {
+    id: number;
+    name: string;
+    quantity: string | null;
+    expiry_date: string;
+    days_left: number | null;
+    storage_location: string | null;
+  }[];
+  tip: string | null;
+}

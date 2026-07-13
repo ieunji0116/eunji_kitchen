@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from ....api.deps import DbSession, Pagination
 from ....core.exceptions import ConflictException, NotFoundException
 from ....crud import ingredient_crud
-from ....schemas import IngredientCreate, IngredientUpdate, IngredientResponse, IngredientList
+from ....schemas import IngredientCreate, IngredientUpdate, IngredientResponse, IngredientSimple
 from ....models.ingredient import INGREDIENT_CATEGORY_MAP
 
 router = APIRouter()
@@ -14,7 +14,7 @@ class BulkIngredientCreate(BaseModel):
     names: list[str]
 
 
-@router.get("/search", response_model=list[IngredientList])
+@router.get("/search", response_model=list[IngredientSimple])
 def search_ingredients(
     db: DbSession,
     q: str = Query(..., min_length=1, description="검색어"),
@@ -37,7 +37,7 @@ def get_categories(db: DbSession):
     }
 
 
-@router.get("/popular", response_model=list[IngredientList])
+@router.get("/popular", response_model=list[IngredientSimple])
 def get_popular_ingredients(
     db: DbSession,
     limit: int = Query(20, ge=1, le=50),
@@ -46,7 +46,7 @@ def get_popular_ingredients(
     return ingredient_crud.get_popular(db, limit=limit)
 
 
-@router.get("/by-category/{category}", response_model=list[IngredientList])
+@router.get("/by-category/{category}", response_model=list[IngredientSimple])
 def get_ingredients_by_category(
     category: str,
     db: DbSession,
@@ -55,7 +55,7 @@ def get_ingredients_by_category(
     return ingredient_crud.get_by_category(db, category=category)
 
 
-@router.get("/", response_model=list[IngredientList])
+@router.get("/", response_model=list[IngredientSimple])
 def get_ingredients(db: DbSession, pagination: Pagination):
     """재료 목록 조회"""
     return ingredient_crud.get_multi(db, skip=pagination.skip, limit=pagination.limit)

@@ -5,6 +5,10 @@ export interface IngredientSearchResult {
   id: number;
   name: string;
   category?: string | null;
+  default_unit?: string | null;
+  price_per_unit?: number | null;  // 단위당 가격 (100g당 등)
+  price_unit?: string | null;      // 가격 기준 단위
+  calories?: number | null;        // 칼로리 (100g당)
 }
 
 export interface IngredientCategories {

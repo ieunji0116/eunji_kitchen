@@ -12,7 +12,8 @@ class ShoppingLinkBase(BaseModel):
     shop_url: str = Field(..., description="상품 링크")
     product_name: str | None = Field(None, description="상품명")
     price: Decimal | None = Field(None, description="가격")
-    unit: str | None = Field(None, description="단위 (예: 1kg, 500g)")
+    quantity: Decimal | None = Field(None, description="수량 (숫자)")
+    unit: str | None = Field(None, description="단위 (g, kg, ml, L, 개, 팩 등)")
     is_active: bool = Field(True, description="활성화 여부")
 
 
@@ -26,6 +27,7 @@ class ShoppingLinkUpdate(BaseModel):
     shop_url: str | None = None
     product_name: str | None = None
     price: Decimal | None = None
+    quantity: Decimal | None = None
     unit: str | None = None
     is_active: bool | None = None
 
@@ -54,7 +56,7 @@ class CartItemBase(BaseModel):
 
 
 class CartItemCreate(CartItemBase):
-    pass
+    purchased_at: str | None = Field(None, description="구매일 (YYYY-MM-DD)")
 
 
 class CartItemUpdate(BaseModel):

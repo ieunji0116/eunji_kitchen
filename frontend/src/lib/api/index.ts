@@ -9,3 +9,6 @@ export { shoppingApi } from "./shopping";
 export { cookingApi } from "./cooking";
 export { cartApi } from "./cart";
 export { adminApi } from "./admin";
+export { notificationsApi } from "./notifications";
+export { nutritionApi } from "./nutrition";
+export { expenseApi } from "./expense";

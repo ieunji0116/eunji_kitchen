@@ -1,8 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
-from ....api.deps import DbSession, Pagination
+from ....api.deps import DbSession, Pagination, CurrentUser
 from ....core.exceptions import NotFoundException
-from ....crud import cooking_session_crud, cooking_record_crud
+from ....crud import cooking_session_crud, cooking_record_crud, fridge_crud
 from ....schemas import (
     CookingSessionCreate,
     CookingSessionResponse,
@@ -43,12 +43,37 @@ def complete_step(session_id: int, step_id: int, db: DbSession):
 
 
 @router.post("/sessions/{session_id}/complete")
-def complete_session(session_id: int, db: DbSession):
-    """요리 모드 완료"""
+def complete_session(
+    session_id: int,
+    db: DbSession,
+    current_user: CurrentUser,
+    auto_deduct: bool = Query(True, description="냉장고 재료 자동 차감 여부"),
+):
+    """
+    요리 모드 완료
+
+    - auto_deduct=True: 사용한 재료를 냉장고에서 자동 차감
+    """
     session = cooking_session_crud.complete_session(db, session_id=session_id)
     if not session:
         raise NotFoundException("세션을 찾을 수 없습니다")
-    return {"session_id": session_id, "is_completed": True}
+
+    deducted_items = []
+    if auto_deduct:
+        # 냉장고 재료 자동 차감
+        deducted_items = deduct_fridge_ingredients(
+            db,
+            recipe_id=session.recipe_id,
+            user_id=current_user.id,
+            servings_multiplier=session.servings_multiplier or 1.0,
+        )
+
+    return {
+        "session_id": session_id,
+        "is_completed": True,
+        "auto_deducted": auto_deduct,
+        "deducted_items": deducted_items,
+    }
 
 
 @router.get("/sessions/{session_id}/timer/{step_id}")
@@ -169,3 +194,127 @@ def delete_cooking_record(record_id: int, db: DbSession):
     record = cooking_record_crud.delete(db, id=record_id)
     if not record:
         raise NotFoundException("요리 기록을 찾을 수 없습니다")
+
+
+# ==================== 냉장고 재고 자동 차감 ====================
+
+def deduct_fridge_ingredients(
+    db,
+    *,
+    recipe_id: int,
+    user_id: int,
+    servings_multiplier: float = 1.0,
+) -> list[dict]:
+    """
+    요리 완료 시 냉장고 재료 자동 차감
+
+    - 레시피의 재료 목록 조회
+    - 냉장고에 있는 재료만 차감
+    - 차감 후 수량이 0 이하면 삭제
+    """
+    import re
+    from decimal import Decimal
+    from sqlalchemy import select
+    from sqlalchemy.orm import joinedload
+    from ....models import RecipeIngredient, FridgeItem
+
+    # 레시피 재료 조회
+    stmt = (
+        select(RecipeIngredient)
+        .options(joinedload(RecipeIngredient.ingredient))
+        .where(RecipeIngredient.recipe_id == recipe_id)
+    )
+    recipe_ingredients = list(db.scalars(stmt).all())
+
+    # 사용자의 냉장고 재료 조회
+    stmt = (
+        select(FridgeItem)
+        .options(joinedload(FridgeItem.ingredient))
+        .where(FridgeItem.user_id == user_id)
+    )
+    fridge_items = {item.ingredient_id: item for item in db.scalars(stmt).all() if item.ingredient_id}
+
+    deducted = []
+
+    for ri in recipe_ingredients:
+        if not ri.ingredient_id or ri.ingredient_id not in fridge_items:
+            continue
+
+        fridge_item = fridge_items[ri.ingredient_id]
+
+        # 사용량 계산
+        used_amount = Decimal(0)
+        if ri.amount:
+            try:
+                match = re.search(r'[\d.]+', ri.amount)
+                if match:
+                    used_amount = Decimal(match.group()) * Decimal(str(servings_multiplier))
+            except:
+                pass
+
+        # 현재 냉장고 수량
+        current_qty = Decimal(0)
+        if fridge_item.quantity:
+            try:
+                match = re.search(r'[\d.]+', fridge_item.quantity)
+                if match:
+                    current_qty = Decimal(match.group())
+            except:
+                pass
+
+        # 차감
+        new_qty = current_qty - used_amount
+
+        if new_qty <= 0:
+            # 수량이 0 이하면 삭제
+            db.delete(fridge_item)
+            deducted.append({
+                "ingredient_id": ri.ingredient_id,
+                "ingredient_name": ri.ingredient.name if ri.ingredient else "알 수 없음",
+                "used_amount": str(used_amount),
+                "action": "deleted",
+                "message": "재료 소진 - 냉장고에서 삭제됨",
+            })
+        else:
+            # 수량 업데이트
+            fridge_item.quantity = str(new_qty)
+            deducted.append({
+                "ingredient_id": ri.ingredient_id,
+                "ingredient_name": ri.ingredient.name if ri.ingredient else "알 수 없음",
+                "used_amount": str(used_amount),
+                "remaining": str(new_qty),
+                "action": "deducted",
+                "message": f"{used_amount} 사용, {new_qty} 남음",
+            })
+
+    db.commit()
+    return deducted
+
+
+@router.post("/sessions/{session_id}/deduct-ingredients")
+def manual_deduct_ingredients(
+    session_id: int,
+    db: DbSession,
+    current_user: CurrentUser,
+):
+    """
+    수동으로 냉장고 재료 차감
+
+    요리 완료 시 자동 차감을 하지 않았을 때 수동으로 차감
+    """
+    session = cooking_session_crud.get(db, session_id)
+    if not session:
+        raise NotFoundException("세션을 찾을 수 없습니다")
+
+    deducted_items = deduct_fridge_ingredients(
+        db,
+        recipe_id=session.recipe_id,
+        user_id=current_user.id,
+        servings_multiplier=session.servings_multiplier or 1.0,
+    )
+
+    return {
+        "session_id": session_id,
+        "deducted_items": deducted_items,
+        "message": f"{len(deducted_items)}개 재료가 차감되었습니다.",
+    }

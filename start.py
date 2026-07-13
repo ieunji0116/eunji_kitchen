@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-은지의 주방 - Docker 배포 스크립트
+요리하려고만든앱 - Docker 배포 스크립트
 FastAPI + Next.js + PostgreSQL 기반 요리 관리 앱
 """
 
@@ -30,7 +30,7 @@ def print_header():
     print_color("""
 ╔══════════════════════════════════════════════════════════════╗
 ║                                                              ║
-║                 🍳 요리하려고만든앱 🍳                        ║
+║                 요리하려고만든앱                        ║
 ║              Cooking App Management System                   ║
 ║                                                              ║
 ║           FastAPI + Next.js + PostgreSQL                     ║
@@ -102,7 +102,7 @@ def check_env_file():
     else:
         # 기본 .env 생성
         print_color("   기본 .env 파일을 생성합니다.", Colors.BLUE)
-        default_env = """# 은지의 주방 환경 설정
+        default_env = """# 요리하려고만든앱 환경 설정
 
 # Database
 DB_USER=postgres

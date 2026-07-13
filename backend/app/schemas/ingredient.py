@@ -14,6 +14,9 @@ class NutritionInfo(BaseSchema):
     fiber: Decimal | None = None  # 식이섬유 (g)
     saturated_fat: Decimal | None = None  # 포화지방 (g)
     cholesterol: Decimal | None = None  # 콜레스테롤 (mg)
+    price_per_unit: Decimal | None = None  # 단위당 가격 (원)
+    price_unit: str | None = None  # 가격 기준 단위 (예: 100g, 1개)
+    default_unit: str | None = None  # 레시피에서 사용할 기본 단위 (예: g, ml, 큰술, 개)
 
 
 class IngredientBase(BaseSchema):
@@ -21,11 +24,13 @@ class IngredientBase(BaseSchema):
     category: str | None = None
 
 
-class IngredientCreate(IngredientBase):
+class IngredientCreate(IngredientBase, NutritionInfo):
+    """재료 생성 (영양정보 포함)"""
     pass
 
 
-class IngredientUpdate(BaseSchema):
+class IngredientUpdate(NutritionInfo):
+    """재료 수정 (영양정보 포함)"""
     name: str | None = None
     category: str | None = None
 
@@ -51,6 +56,15 @@ class IngredientWithNutrition(IngredientResponse):
     fiber: Decimal | None = None
     saturated_fat: Decimal | None = None
     cholesterol: Decimal | None = None
+    price_per_unit: Decimal | None = None
+    price_unit: str | None = None
+    default_unit: str | None = None
+
+
+class IngredientListWithNutrition(BaseSchema):
+    """영양정보 포함 재료 목록"""
+    items: list[IngredientWithNutrition]
+    total: int
 
 
 class IngredientList(BaseSchema):
@@ -62,6 +76,10 @@ class IngredientSimple(BaseSchema):
     id: int
     name: str
     category: str | None = None
+    price_per_unit: Decimal | None = None
+    price_unit: str | None = None
+    default_unit: str | None = None
+    calories: Decimal | None = None  # 칼로리 (100g당)
 
 
 # 레시피에서 사용하는 재료 스키마

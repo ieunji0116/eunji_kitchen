@@ -60,3 +60,63 @@ DAILY_RECOMMENDED = {
     "sodium": 2000,
     "sugar": 50,
 }
+
+
+# ===== 영양 대시보드 스키마 =====
+
+class DailyNutrition(BaseSchema):
+    """일별 영양 섭취 데이터"""
+    date: str  # YYYY-MM-DD
+    calories: float = 0
+    protein: float = 0
+    carbohydrates: float = 0
+    fat: float = 0
+    recipes_count: int = 0
+
+
+class NutritionSummary(BaseSchema):
+    """기간별 영양 섭취 요약"""
+    period: str  # "week" | "month"
+    start_date: str
+    end_date: str
+    days_count: int  # 실제 데이터가 있는 일수
+
+    # 총합
+    total_calories: float = 0
+    total_protein: float = 0
+    total_carbohydrates: float = 0
+    total_fat: float = 0
+
+    # 일 평균
+    avg_calories: float = 0
+    avg_protein: float = 0
+    avg_carbohydrates: float = 0
+    avg_fat: float = 0
+
+    # 일일 권장량 대비 % (평균 기준)
+    calories_percent: float = 0
+    protein_percent: float = 0
+    carbohydrates_percent: float = 0
+    fat_percent: float = 0
+
+    # 부족한 영양소 (70% 미만)
+    deficient_nutrients: list[str] = []
+
+    # 일별 상세 데이터
+    daily_data: list[DailyNutrition] = []
+
+
+class RecommendedRecipe(BaseSchema):
+    """추천 레시피"""
+    id: int
+    title: str
+    image_url: str | None = None
+    nutrient_amount: float  # 해당 영양소 함량
+
+
+class NutritionRecommendation(BaseSchema):
+    """영양소 기반 레시피 추천"""
+    message: str  # "단백질이 부족해요!"
+    nutrient: str  # "protein"
+    deficit_percent: float  # 부족한 정도 (%)
+    recommended_recipes: list[RecommendedRecipe] = []

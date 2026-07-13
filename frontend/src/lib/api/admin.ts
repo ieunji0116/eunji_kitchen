@@ -31,14 +31,18 @@ export const adminApi = {
   deleteShoppingLink: (linkId: number) =>
     apiClient.delete(`/admin/shopping-links/${linkId}`),
 
+  // ===== 재료별 쇼핑 링크 =====
+  getIngredientShoppingLinks: (ingredientId: number) =>
+    apiClient.get<ShoppingLink[]>(`/admin/ingredients/${ingredientId}/shopping-links`),
+
   // ===== 재료 관리 =====
   getIngredients: (params?: { skip?: number; limit?: number; search?: string; category?: string }) =>
     apiClient.get<IngredientListResponse>("/admin/ingredients", params),
 
-  createIngredient: (data: { name: string; category?: string }) =>
+  createIngredient: (data: { name: string; category?: string | null }) =>
     apiClient.post<AdminIngredient>("/admin/ingredients", data),
 
-  updateIngredient: (ingredientId: number, data: { name?: string; category?: string }) =>
+  updateIngredient: (ingredientId: number, data: { name?: string; category?: string | null }) =>
     apiClient.patch<AdminIngredient>(`/admin/ingredients/${ingredientId}`, data),
 
   deleteIngredient: (ingredientId: number) =>

@@ -1,14 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { DayMeals, MealPlanItem, MEAL_TYPE_LABELS, MealType } from "@/types";
-import { Button } from "@/components/ui";
+import { DayMeals, MealPlanItem, MealType, NutritionRating } from "@/types";
 import { MealCell } from "./MealCell";
+
+const RATING_CONFIG: Record<NutritionRating, { bg: string; text: string; icon: string }> = {
+  good: { bg: "bg-neutral-900", text: "text-white", icon: "+" },
+  okay: { bg: "bg-neutral-400", text: "text-white", icon: "~" },
+  bad: { bg: "bg-neutral-200", text: "text-neutral-600", icon: "-" },
+};
 
 interface CalendarProps {
   year: number;
   month: number;
   days: DayMeals[];
+  monthlyExpense?: number;
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onAddMeal: (date: string, mealType: MealType) => void;
@@ -22,6 +27,7 @@ export function Calendar({
   year,
   month,
   days,
+  monthlyExpense = 0,
   onPrevMonth,
   onNextMonth,
   onAddMeal,
@@ -56,27 +62,39 @@ export function Calendar({
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-lg overflow-hidden">
+    <div className="bg-white border border-neutral-200 overflow-hidden">
       {/* 헤더 */}
-      <div className="bg-primary-500 text-white p-4 flex items-center justify-between">
-        <Button variant="ghost" onClick={onPrevMonth} className="text-white hover:bg-primary-600">
-          ← 이전
-        </Button>
-        <h2 className="text-xl font-bold">
-          {year}년 {month}월
-        </h2>
-        <Button variant="ghost" onClick={onNextMonth} className="text-white hover:bg-primary-600">
-          다음 →
-        </Button>
+      <div className="bg-neutral-900 text-white p-4">
+        <div className="flex items-center justify-between">
+          <button
+            onClick={onPrevMonth}
+            className="px-4 py-2 text-sm font-medium text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <h2 className="text-xl font-bold tracking-tight">
+            {year}년 {month}월
+          </h2>
+          <button
+            onClick={onNextMonth}
+            className="px-4 py-2 text-sm font-medium text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* 요일 헤더 */}
-      <div className="grid grid-cols-7 border-b">
+      <div className="grid grid-cols-7 border-b border-neutral-200 bg-neutral-50">
         {WEEKDAYS.map((day, i) => (
           <div
             key={day}
-            className={`p-2 text-center font-medium text-sm ${
-              i === 0 ? "text-red-500" : i === 6 ? "text-blue-500" : "text-gray-600"
+            className={`p-3 text-center text-xs font-semibold uppercase tracking-wider ${
+              i === 0 ? "text-red-500" : i === 6 ? "text-blue-500" : "text-neutral-500"
             }`}
           >
             {day}
@@ -88,7 +106,7 @@ export function Calendar({
       <div className="grid grid-cols-7">
         {calendarDays.map((day, index) => {
           if (day === null) {
-            return <div key={`empty-${index}`} className="min-h-32 bg-gray-50 border-r border-b" />;
+            return <div key={`empty-${index}`} className="min-h-36 bg-neutral-50 border-r border-b border-neutral-100" />;
           }
 
           const dateStr = formatDate(day);
@@ -97,19 +115,48 @@ export function Calendar({
             new Date().toISOString().split("T")[0] === dateStr;
           const dayOfWeek = (firstDayOfMonth + day - 1) % 7;
 
+          const nutrition = dayData?.nutrition;
+          const rating = dayData?.rating;
+          const cost = dayData?.cost;
+          const hasNutrition = nutrition && nutrition.calories > 0;
+          const hasCost = cost && cost > 0;
+
           return (
             <div
               key={day}
-              className={`min-h-32 border-r border-b p-1 ${
-                isToday ? "bg-primary-50" : ""
+              className={`min-h-36 border-r border-b border-neutral-200 p-2 transition-colors ${
+                isToday ? "bg-neutral-100" : "hover:bg-neutral-50"
               }`}
             >
-              <div
-                className={`text-sm font-medium mb-1 ${
-                  dayOfWeek === 0 ? "text-red-500" : dayOfWeek === 6 ? "text-blue-500" : "text-gray-700"
-                } ${isToday ? "bg-primary-500 text-white rounded-full w-6 h-6 flex items-center justify-center" : ""}`}
-              >
-                {day}
+              {/* 날짜 + 칼로리 + 평가 */}
+              <div className="flex items-center gap-1.5 mb-1.5">
+                <div
+                  className={`text-sm font-bold ${
+                    dayOfWeek === 0 ? "text-red-500" : dayOfWeek === 6 ? "text-blue-500" : "text-neutral-700"
+                  } ${isToday ? "bg-neutral-900 text-white w-6 h-6 flex items-center justify-center" : ""}`}
+                >
+                  {day}
+                </div>
+                {hasNutrition && (
+                  <>
+                    <span className="text-xs text-neutral-500 font-medium">
+                      {nutrition.calories}kcal
+                    </span>
+                    {rating && (
+                      <span
+                        className={`text-[10px] px-1 py-0.5 font-bold ${RATING_CONFIG[rating].bg} ${RATING_CONFIG[rating].text}`}
+                        title={rating === "good" ? "균형 잡힌 식단" : rating === "okay" ? "보통" : "개선 필요"}
+                      >
+                        {RATING_CONFIG[rating].icon}
+                      </span>
+                    )}
+                  </>
+                )}
+                {hasCost && (
+                  <span className="text-xs text-neutral-500 font-medium">
+                    {cost.toLocaleString()}원
+                  </span>
+                )}
               </div>
 
               <div className="space-y-0.5">

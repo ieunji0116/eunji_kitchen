@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import { Header } from "@/components/layout";
 import { AuthProvider } from "@/contexts";
+import { AuthGuard } from "@/components/auth";
+import { MainLayout } from "@/components/layout/MainLayout";
+import { ServiceWorkerUnregister } from "@/components/ServiceWorkerUnregister";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,9 +21,11 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body className="bg-gray-50 min-h-screen">
+        <ServiceWorkerUnregister />
         <AuthProvider>
-          <Header />
-          <main className="container mx-auto px-4 py-8">{children}</main>
+          <AuthGuard>
+            <MainLayout>{children}</MainLayout>
+          </AuthGuard>
         </AuthProvider>
       </body>
     </html>

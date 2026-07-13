@@ -8,8 +8,8 @@ export function Card({ hover = false, className = "", children, ...props }: Card
   return (
     <div
       className={`
-        bg-white rounded-xl shadow-md overflow-hidden
-        ${hover ? "hover:shadow-lg transition-shadow cursor-pointer" : ""}
+        bg-white border border-neutral-200 shadow-soft overflow-hidden
+        ${hover ? "hover:shadow-soft-lg hover:border-neutral-300 transition-all duration-150 cursor-pointer" : ""}
         ${className}
       `}
       {...props}
@@ -21,16 +21,16 @@ export function Card({ hover = false, className = "", children, ...props }: Card
 
 export function CardImage({ src, alt, fallback }: { src?: string | null; alt: string; fallback?: string }) {
   return (
-    <div className="h-48 bg-gray-200 flex items-center justify-center overflow-hidden">
+    <div className="h-48 bg-neutral-100 flex items-center justify-center overflow-hidden">
       {src ? (
         <img src={src} alt={alt} className="w-full h-full object-cover" />
       ) : (
-        <span className="text-6xl">{fallback || "🍳"}</span>
+        <span className="text-5xl opacity-50">{fallback || "🍳"}</span>
       )}
     </div>
   );
 }
 
 export function CardContent({ className = "", children }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={`p-4 ${className}`}>{children}</div>;
+  return <div className={`p-5 ${className}`}>{children}</div>;
 }

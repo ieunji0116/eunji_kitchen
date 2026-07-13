@@ -1,7 +1,7 @@
 from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from ..core.database import Base
@@ -27,6 +27,11 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
     ) -> list[ModelType]:
         stmt = select(self.model).offset(skip).limit(limit)
         return list(db.scalars(stmt).all())
+
+    def count(self, db: Session) -> int:
+        """전체 레코드 수 조회"""
+        stmt = select(func.count()).select_from(self.model)
+        return db.scalar(stmt) or 0
 
     def create(self, db: Session, *, obj_in: CreateSchemaType) -> ModelType:
         obj_data = obj_in.model_dump()

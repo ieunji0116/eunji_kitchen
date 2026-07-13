@@ -1,9 +1,11 @@
+from decimal import Decimal
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from .base import CRUDBase
 from .ingredient import ingredient_crud
-from ..models import Recipe, CookingStep, RecipeIngredient
+from ..models import Recipe, CookingStep, RecipeIngredient, Ingredient
 from ..schemas import RecipeCreate, RecipeUpdate, RecipeSearchParams
 
 
@@ -29,7 +31,10 @@ class CRUDRecipe(CRUDBase[Recipe, RecipeCreate, RecipeUpdate]):
     ) -> list[Recipe]:
         stmt = (
             select(Recipe)
-            .options(joinedload(Recipe.category))
+            .options(
+                joinedload(Recipe.category),
+                joinedload(Recipe.recipe_ingredients).joinedload(RecipeIngredient.ingredient),
+            )
             .order_by(Recipe.created_at.desc())
             .offset(skip)
             .limit(limit)
@@ -44,7 +49,10 @@ class CRUDRecipe(CRUDBase[Recipe, RecipeCreate, RecipeUpdate]):
         skip: int = 0,
         limit: int = 20,
     ) -> list[Recipe]:
-        stmt = select(Recipe).options(joinedload(Recipe.category))
+        stmt = select(Recipe).options(
+            joinedload(Recipe.category),
+            joinedload(Recipe.recipe_ingredients).joinedload(RecipeIngredient.ingredient),
+        )
 
         if params.keyword:
             stmt = stmt.where(Recipe.title.ilike(f"%{params.keyword}%"))
@@ -58,7 +66,7 @@ class CRUDRecipe(CRUDBase[Recipe, RecipeCreate, RecipeUpdate]):
         stmt = stmt.order_by(Recipe.created_at.desc()).offset(skip).limit(limit)
         return list(db.scalars(stmt).unique().all())
 
-    def create_with_details(self, db: Session, *, obj_in: RecipeCreate) -> Recipe:
+    def create_with_details(self, db: Session, *, obj_in: RecipeCreate, user_id: int) -> Recipe:
         # 레시피 기본 정보 생성
         recipe = Recipe(
             title=obj_in.title,
@@ -68,6 +76,7 @@ class CRUDRecipe(CRUDBase[Recipe, RecipeCreate, RecipeUpdate]):
             difficulty=obj_in.difficulty,
             image_url=obj_in.image_url,
             category_id=obj_in.category_id,
+            user_id=user_id,
         )
         db.add(recipe)
         db.flush()
@@ -77,6 +86,7 @@ class CRUDRecipe(CRUDBase[Recipe, RecipeCreate, RecipeUpdate]):
             step = CookingStep(
                 recipe_id=recipe.id,
                 step_number=step_data.step_number,
+                title=step_data.title,
                 description=step_data.description,
                 image_url=step_data.image_url,
                 tip=step_data.tip,
@@ -129,6 +139,7 @@ class CRUDRecipe(CRUDBase[Recipe, RecipeCreate, RecipeUpdate]):
                 step = CookingStep(
                     recipe_id=db_obj.id,
                     step_number=step_data.step_number,
+                    title=step_data.title,
                     description=step_data.description,
                     image_url=step_data.image_url,
                     tip=step_data.tip,

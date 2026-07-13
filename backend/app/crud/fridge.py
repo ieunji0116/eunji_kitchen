@@ -70,6 +70,7 @@ class CRUDFridge(CRUDBase[FridgeItem, FridgeItemCreate, FridgeItemUpdate]):
             "expired": 0,
             "running_low": 0,
             "by_location": {},
+            "by_status": {"in_fridge": 0, "shipping": 0},
         }
 
         for item in all_items:
@@ -87,6 +88,11 @@ class CRUDFridge(CRUDBase[FridgeItem, FridgeItemCreate, FridgeItemUpdate]):
             # 보관 위치별
             location = item.storage_location or "기타"
             summary["by_location"][location] = summary["by_location"].get(location, 0) + 1
+
+            # 상태별
+            status = item.item_status or "in_fridge"
+            if status in summary["by_status"]:
+                summary["by_status"][status] += 1
 
         return summary
 

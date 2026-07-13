@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button, Loading, Empty, Card, CardContent } from "@/components/ui";
 import { fridgeApi } from "@/lib/api";
-import { RecipeRecommendation, RecipeRecommendationTiers } from "@/types";
+import { RecipeRecommendation, RecipeRecommendationTiers, MissingIngredient } from "@/types";
+import { SubstituteModal } from "@/components/fridge";
 
 type TierKey = "perfect" | "almost" | "partial";
 
@@ -29,12 +30,18 @@ const TIER_INFO: Record<TierKey, { label: string; description: string; color: st
   },
 };
 
-function RecipeCard({ recipe }: { recipe: RecipeRecommendation }) {
+function RecipeCard({
+  recipe,
+  onClickIngredient
+}: {
+  recipe: RecipeRecommendation;
+  onClickIngredient: (ing: MissingIngredient) => void;
+}) {
   return (
-    <Link href={`/recipes/${recipe.recipe_id}`}>
-      <Card hover className="h-full">
-        <CardContent className="p-0">
-          {/* 이미지 */}
+    <Card hover className="h-full">
+      <CardContent className="p-0">
+        {/* 이미지 - 링크로 연결 */}
+        <Link href={`/recipes/${recipe.recipe_id}`}>
           <div className="relative h-32 bg-gray-100 rounded-t-xl overflow-hidden">
             {recipe.recipe_image ? (
               <img
@@ -60,59 +67,67 @@ function RecipeCard({ recipe }: { recipe: RecipeRecommendation }) {
               {recipe.match_ratio}%
             </div>
           </div>
+        </Link>
 
-          {/* 정보 */}
-          <div className="p-3">
-            <h3 className="font-semibold text-gray-800 line-clamp-1">
+        {/* 정보 */}
+        <div className="p-3">
+          <Link href={`/recipes/${recipe.recipe_id}`}>
+            <h3 className="font-semibold text-gray-800 line-clamp-1 hover:text-blue-600">
               {recipe.recipe_title}
             </h3>
-            <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
-              {recipe.cooking_time && (
-                <span>{recipe.cooking_time}분</span>
-              )}
-              {recipe.difficulty && (
-                <span className="px-1.5 py-0.5 bg-gray-100 rounded">
-                  {recipe.difficulty}
-                </span>
-              )}
-            </div>
-
-            {/* 부족한 재료 */}
-            {recipe.missing_ingredients.length > 0 && (
-              <div className="mt-2 pt-2 border-t">
-                <p className="text-xs text-gray-500 mb-1">
-                  부족한 재료 ({recipe.missing_ingredients.length}개)
-                </p>
-                <div className="flex flex-wrap gap-1">
-                  {recipe.missing_ingredients.slice(0, 3).map((ing) => (
-                    <span
-                      key={ing.id}
-                      className="text-xs px-1.5 py-0.5 bg-red-50 text-red-600 rounded"
-                    >
-                      {ing.name}
-                    </span>
-                  ))}
-                  {recipe.missing_ingredients.length > 3 && (
-                    <span className="text-xs text-gray-400">
-                      +{recipe.missing_ingredients.length - 3}
-                    </span>
-                  )}
-                </div>
-              </div>
+          </Link>
+          <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
+            {recipe.cooking_time && (
+              <span>{recipe.cooking_time}분</span>
+            )}
+            {recipe.difficulty && (
+              <span className="px-1.5 py-0.5 bg-gray-100 rounded">
+                {recipe.difficulty}
+              </span>
             )}
           </div>
-        </CardContent>
-      </Card>
-    </Link>
+
+          {/* 부족한 재료 - 클릭 시 대체 재료 모달 */}
+          {recipe.missing_ingredients.length > 0 && (
+            <div className="mt-2 pt-2 border-t">
+              <p className="text-xs text-gray-500 mb-1">
+                부족한 재료 ({recipe.missing_ingredients.length}개) - 클릭시 대체재료
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {recipe.missing_ingredients.slice(0, 3).map((ing) => (
+                  <button
+                    key={ing.id}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onClickIngredient(ing);
+                    }}
+                    className="text-xs px-1.5 py-0.5 bg-red-50 text-red-600 rounded hover:bg-red-100 transition cursor-pointer"
+                  >
+                    {ing.name}
+                  </button>
+                ))}
+                {recipe.missing_ingredients.length > 3 && (
+                  <span className="text-xs text-gray-400">
+                    +{recipe.missing_ingredients.length - 3}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
 function TierSection({
   tier,
   recipes,
+  onClickIngredient,
 }: {
   tier: TierKey;
   recipes: RecipeRecommendation[];
+  onClickIngredient: (ing: MissingIngredient) => void;
 }) {
   const info = TIER_INFO[tier];
 
@@ -132,7 +147,11 @@ function TierSection({
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {recipes.map((recipe) => (
-          <RecipeCard key={recipe.recipe_id} recipe={recipe} />
+          <RecipeCard
+            key={recipe.recipe_id}
+            recipe={recipe}
+            onClickIngredient={onClickIngredient}
+          />
         ))}
       </div>
     </div>
@@ -142,6 +161,9 @@ function TierSection({
 export default function FridgeRecommendPage() {
   const [data, setData] = useState<RecipeRecommendationTiers | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // 대체 재료 모달
+  const [selectedIngredient, setSelectedIngredient] = useState<MissingIngredient | null>(null);
 
   useEffect(() => {
     loadData();
@@ -156,6 +178,10 @@ export default function FridgeRecommendPage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleIngredientClick = (ing: MissingIngredient) => {
+    setSelectedIngredient(ing);
   };
 
   const totalCount =
@@ -190,11 +216,8 @@ export default function FridgeRecommendPage() {
           icon="🍳"
           title="추천할 레시피가 없어요"
           description="냉장고에 재료를 추가하면 만들 수 있는 요리를 추천해드려요!"
-        >
-          <Link href="/fridge">
-            <Button className="mt-4">재료 추가하기</Button>
-          </Link>
-        </Empty>
+          action={{ label: "재료 추가하기", href: "/fridge" }}
+        />
       ) : (
         <>
           {/* 요약 */}
@@ -225,10 +248,19 @@ export default function FridgeRecommendPage() {
           </div>
 
           {/* 각 티어별 레시피 */}
-          <TierSection tier="perfect" recipes={data.perfect} />
-          <TierSection tier="almost" recipes={data.almost} />
-          <TierSection tier="partial" recipes={data.partial} />
+          <TierSection tier="perfect" recipes={data.perfect} onClickIngredient={handleIngredientClick} />
+          <TierSection tier="almost" recipes={data.almost} onClickIngredient={handleIngredientClick} />
+          <TierSection tier="partial" recipes={data.partial} onClickIngredient={handleIngredientClick} />
         </>
+      )}
+
+      {/* 대체 재료 모달 */}
+      {selectedIngredient && (
+        <SubstituteModal
+          isOpen={!!selectedIngredient}
+          onClose={() => setSelectedIngredient(null)}
+          ingredient={selectedIngredient}
+        />
       )}
     </div>
   );

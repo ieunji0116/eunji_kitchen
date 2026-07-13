@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python start.py:*)",
+      "Bash(chcp 65001)",
+      "Bash(set:*)",
+      "Bash(docker compose:*)",
+      "Bash(docker info:*)",
+      "Bash(netstat:*)",
+      "Bash(npm run dev:*)",
+      "Bash(taskkill //F //PID 347568)",
+      "Bash(taskkill //F //PID 291456)",
+      "Bash(docker exec:*)",
+      "Bash(Start-Sleep -Seconds 5)",
+      "Bash(docker logs:*)",
+      "Bash(curl:*)",
+      "Bash(powershell -Command:*)",
+      "Bash(python -c:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker restart:*)",
+      "Bash(python:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}

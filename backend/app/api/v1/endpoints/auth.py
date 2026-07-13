@@ -30,20 +30,20 @@ def register(
 ):
     """회원가입"""
     # 이메일 중복 확인
-    if user_crud.user.get_by_email(db, email=user_in.email):
+    if user_crud.get_by_email(db, email=user_in.email):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="이미 등록된 이메일입니다",
         )
 
     # 사용자명 중복 확인
-    if user_crud.user.get_by_username(db, username=user_in.username):
+    if user_crud.get_by_username(db, username=user_in.username):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="이미 사용 중인 사용자명입니다",
         )
 
-    user = user_crud.user.create(db, obj_in=user_in)
+    user = user_crud.create(db, obj_in=user_in)
     return user
 
 
@@ -53,7 +53,7 @@ def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
 ):
     """로그인 (OAuth2 form)"""
-    user = user_crud.user.authenticate(
+    user = user_crud.authenticate(
         db, email=form_data.username, password=form_data.password
     )
     if not user:
@@ -82,7 +82,7 @@ def login_json(
     db: DbSession,
 ):
     """로그인 (JSON body)"""
-    user = user_crud.user.authenticate(
+    user = user_crud.authenticate(
         db, email=login_data.email, password=login_data.password
     )
     if not user:
@@ -125,7 +125,7 @@ def refresh_token(
         )
 
     user_id = payload.get("sub")
-    user = user_crud.user.get(db, id=int(user_id))
+    user = user_crud.get(db, id=int(user_id))
 
     if not user or not user.is_active:
         raise HTTPException(

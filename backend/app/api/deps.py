@@ -40,7 +40,7 @@ def get_current_user(
     if user_id is None or token_type != "access":
         raise credentials_exception
 
-    user = user_crud.user.get(db, id=int(user_id))
+    user = user_crud.get(db, id=int(user_id))
     if user is None:
         raise credentials_exception
 
@@ -82,7 +82,7 @@ class PaginationParams:
     def __init__(
         self,
         skip: int = Query(0, ge=0, description="건너뛸 항목 수"),
-        limit: int = Query(20, ge=1, le=100, description="가져올 항목 수"),
+        limit: int = Query(20, ge=1, le=500, description="가져올 항목 수"),
     ):
         self.skip = skip
         self.limit = limit

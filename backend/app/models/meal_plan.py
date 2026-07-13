@@ -59,3 +59,41 @@ class MealPlanItem(Base):
 
     def __repr__(self) -> str:
         return f"<MealPlanItem(id={self.id}, date={self.meal_date}, type={self.meal_type})>"
+
+
+class MealTemplate(BaseModel):
+    """반복 식단 템플릿"""
+    __tablename__ = "meal_templates"
+
+    user_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id"), nullable=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Relationships
+    owner: Mapped["User | None"] = relationship()
+    items: Mapped[list["MealTemplateItem"]] = relationship(
+        back_populates="template",
+        cascade="all, delete-orphan",
+    )
+
+    def __repr__(self) -> str:
+        return f"<MealTemplate(id={self.id}, name={self.name})>"
+
+
+class MealTemplateItem(Base):
+    """식단 템플릿의 개별 식사 항목"""
+    __tablename__ = "meal_template_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    template_id: Mapped[int] = mapped_column(Integer, ForeignKey("meal_templates.id"), nullable=False)
+    recipe_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("recipes.id"), nullable=True)
+
+    meal_type: Mapped[str] = mapped_column(String(20), nullable=False)  # breakfast, lunch, dinner, snack
+    custom_meal_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    # Relationships
+    template: Mapped["MealTemplate"] = relationship(back_populates="items")
+    recipe: Mapped["Recipe | None"] = relationship()
+
+    def __repr__(self) -> str:
+        return f"<MealTemplateItem(id={self.id}, type={self.meal_type})>"

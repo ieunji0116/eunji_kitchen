@@ -3,7 +3,7 @@ from .user import User, UserRole, UserGrade
 from .category import Category
 from .ingredient import Ingredient
 from .recipe import Recipe, CookingStep, RecipeIngredient
-from .meal_plan import MealPlan, MealPlanItem
+from .meal_plan import MealPlan, MealPlanItem, MealTemplate, MealTemplateItem
 from .fridge import FridgeItem, SubstituteIngredient
 from .shopping import ShoppingList, ShoppingItem
 from .cooking import CookingSession, CookingStepProgress, CookingRecord
@@ -28,6 +28,8 @@ __all__ = [
     # Meal Plan
     "MealPlan",
     "MealPlanItem",
+    "MealTemplate",
+    "MealTemplateItem",
     # Fridge
     "FridgeItem",
     "SubstituteIngredient",

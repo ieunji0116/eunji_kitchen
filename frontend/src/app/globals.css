@@ -1,3 +1,176 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    @apply text-neutral-800 antialiased bg-neutral-50 min-h-screen;
+  }
+}
+
+@layer components {
+  /* Card Styles - 각진 모던 디자인 */
+  .card {
+    @apply bg-white shadow-soft border border-neutral-200 transition-all duration-200;
+  }
+
+  .card-hover {
+    @apply hover:shadow-soft-lg hover:border-neutral-300;
+  }
+
+  /* Button Styles - 각진 무채색 */
+  .btn {
+    @apply px-5 py-2.5 font-medium transition-all duration-200 inline-flex items-center justify-center gap-2;
+  }
+
+  .btn-primary {
+    @apply bg-neutral-900 text-white hover:bg-neutral-800 active:scale-[0.98];
+  }
+
+  .btn-secondary {
+    @apply bg-neutral-100 text-neutral-700 hover:bg-neutral-200 active:bg-neutral-300;
+  }
+
+  .btn-outline {
+    @apply border border-neutral-300 text-neutral-700 bg-white hover:bg-neutral-50 hover:border-neutral-400;
+  }
+
+  .btn-danger {
+    @apply bg-red-600 text-white hover:bg-red-700 active:scale-[0.98];
+  }
+
+  .btn-ghost {
+    @apply bg-transparent text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800;
+  }
+
+  .btn-accent {
+    @apply bg-neutral-800 text-white hover:bg-neutral-700 active:scale-[0.98];
+  }
+
+  .btn-sm {
+    @apply px-3 py-1.5 text-sm;
+  }
+
+  .btn-lg {
+    @apply px-7 py-3.5 text-lg;
+  }
+
+  /* Input Styles - 각진 디자인 */
+  .input {
+    @apply w-full px-4 py-3 border border-neutral-300 bg-white
+           focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:border-transparent
+           placeholder:text-neutral-400 transition-all duration-200;
+  }
+
+  .input-error {
+    @apply border-red-400 focus:ring-red-500;
+  }
+
+  /* Label Styles */
+  .label {
+    @apply block text-sm font-medium text-neutral-700 mb-1.5;
+  }
+
+  /* Badge Styles - 각진 디자인 */
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 text-xs font-medium;
+  }
+
+  .badge-gray {
+    @apply bg-neutral-100 text-neutral-700;
+  }
+
+  .badge-primary {
+    @apply bg-neutral-900 text-white;
+  }
+
+  .badge-green {
+    @apply bg-emerald-100 text-emerald-800;
+  }
+
+  .badge-yellow {
+    @apply bg-amber-100 text-amber-800;
+  }
+
+  .badge-red {
+    @apply bg-red-100 text-red-800;
+  }
+
+  .badge-accent {
+    @apply bg-neutral-200 text-neutral-800;
+  }
+
+  /* Section Title */
+  .section-title {
+    @apply text-2xl font-bold text-neutral-900 mb-6;
+  }
+
+  .section-subtitle {
+    @apply text-lg font-semibold text-neutral-800 mb-4;
+  }
+
+  /* Page Header */
+  .page-header {
+    @apply mb-8;
+  }
+
+  .page-title {
+    @apply text-3xl font-bold text-neutral-900;
+  }
+
+  .page-description {
+    @apply text-neutral-500 mt-2;
+  }
+
+  /* Empty State */
+  .empty-state {
+    @apply flex flex-col items-center justify-center py-16 text-center;
+  }
+
+  .empty-state-icon {
+    @apply text-6xl mb-4;
+  }
+
+  .empty-state-title {
+    @apply text-xl font-semibold text-neutral-700 mb-2;
+  }
+
+  .empty-state-description {
+    @apply text-neutral-500;
+  }
+
+  /* Grid Layouts */
+  .grid-cards {
+    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5;
+  }
+
+  /* Divider */
+  .divider {
+    @apply border-t border-neutral-200 my-6;
+  }
+
+  /* Quick Action Cards - 각진 디자인 */
+  .quick-action-card {
+    @apply relative overflow-hidden bg-white p-6
+           border border-neutral-200 shadow-soft transition-all duration-200
+           hover:shadow-soft-lg hover:border-neutral-400 cursor-pointer;
+  }
+
+  .quick-action-icon {
+    @apply w-12 h-12 flex items-center justify-center mb-3
+           transition-all duration-200;
+  }
+
+  /* Tab Styles - 각진 디자인 */
+  .tab-container {
+    @apply flex gap-0 border border-neutral-300 w-fit;
+  }
+
+  .tab-item {
+    @apply px-4 py-2 text-sm font-medium transition-all text-neutral-500 hover:text-neutral-900 hover:bg-neutral-50 border-r border-neutral-300 last:border-r-0;
+  }
+
+  .tab-item-active {
+    @apply bg-neutral-900 text-white;
+  }
+}

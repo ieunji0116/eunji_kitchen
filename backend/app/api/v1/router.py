@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from .endpoints import auth, users, categories, ingredients, recipes, meal_plans, fridge, shopping, cooking, cart, admin
+from .endpoints import auth, users, categories, ingredients, recipes, meal_plans, fridge, shopping, cooking, cart, admin, nutrition, expense
 
 api_router = APIRouter()
 
@@ -58,4 +58,14 @@ api_router.include_router(
     admin.router,
     prefix="/admin",
     tags=["admin"],
+)
+api_router.include_router(
+    nutrition.router,
+    prefix="/nutrition",
+    tags=["nutrition"],
+)
+api_router.include_router(
+    expense.router,
+    prefix="/expenses",
+    tags=["expenses"],
 )

@@ -78,6 +78,11 @@ export interface CategoryCreate {
 export interface Ingredient {
   id: number;
   name: string;
+  category?: string | null;
+  calories?: number | string | null;
+  price_per_unit?: number | string | null;
+  price_unit?: string | null;
+  default_unit?: string | null;
 }
 
 export interface RecipeIngredient {
@@ -88,18 +93,23 @@ export interface RecipeIngredient {
   is_optional: boolean;
 }
 
+export type IngredientShopType = "coupang" | "naver" | "baemin" | "offline" | "";
+
 export interface RecipeIngredientCreate {
   ingredient_id?: number | null;
   name?: string | null;
   amount?: string | null;
   unit?: string | null;
   is_optional?: boolean;
+  shop_type?: IngredientShopType;
+  shop_link?: string | null;
 }
 
 // Cooking Step Types
 export interface CookingStep {
   id: number;
   step_number: number;
+  title?: string | null;
   description: string;
   image_url?: string | null;
   tip?: string | null;
@@ -107,6 +117,7 @@ export interface CookingStep {
 
 export interface CookingStepCreate {
   step_number: number;
+  title?: string | null;
   description: string;
   image_url?: string | null;
   tip?: string | null;
@@ -122,6 +133,8 @@ export interface RecipeList {
   difficulty?: DifficultyType | null;
   image_url?: string | null;
   category?: CategoryList | null;
+  total_calories?: number | null;  // 총 칼로리 (kcal)
+  total_cost?: number | null;  // 총 비용 (원)
 }
 
 export interface Recipe {
@@ -133,6 +146,7 @@ export interface Recipe {
   difficulty?: DifficultyType | null;
   image_url?: string | null;
   category_id?: number | null;
+  user_id?: number | null;
   category?: CategoryList | null;
   steps: CookingStep[];
   recipe_ingredients: RecipeIngredient[];
@@ -156,6 +170,7 @@ export interface RecipeUpdate extends Partial<RecipeCreate> {}
 
 // Search Params
 export interface RecipeSearchParams {
+  [key: string]: string | number | boolean | undefined;
   keyword?: string;
   category_id?: number;
   difficulty?: DifficultyType;
@@ -164,6 +179,7 @@ export interface RecipeSearchParams {
 
 // API Response Types
 export interface PaginationParams {
+  [key: string]: string | number | boolean | undefined;
   skip?: number;
   limit?: number;
 }
@@ -215,12 +231,25 @@ export interface MealPlanCreate {
   meals?: MealPlanItemCreate[];
 }
 
+export interface DayNutrition {
+  calories: number;
+  protein: number;
+  fat: number;
+  carbohydrates: number;
+  sodium: number;
+}
+
+export type NutritionRating = "good" | "okay" | "bad";
+
 export interface DayMeals {
   date: string;
   breakfast: MealPlanItem[];
   lunch: MealPlanItem[];
   dinner: MealPlanItem[];
   snack: MealPlanItem[];
+  nutrition?: DayNutrition;
+  cost?: number;  // 일별 예상 비용 (원)
+  rating?: NutritionRating | null;
 }
 
 export interface MonthCalendar {
@@ -475,25 +504,25 @@ export interface RecipeNutrition extends Nutrition {
 }
 
 // ===== Cart Types =====
-export type ShopType = "coupang" | "kurly" | "naver" | "emart" | "homeplus" | "other";
+export type ShopType = "coupang" | "kurly" | "naver" | "offline";
 
 export const SHOP_LABELS: Record<ShopType, string> = {
   coupang: "쿠팡",
   kurly: "마켓컬리",
   naver: "네이버쇼핑",
-  emart: "이마트몰",
-  homeplus: "홈플러스",
-  other: "기타",
+  offline: "오프라인 마트",
 };
 
 export const SHOP_COLORS: Record<ShopType, string> = {
   coupang: "bg-red-500",
   kurly: "bg-purple-500",
   naver: "bg-green-500",
-  emart: "bg-yellow-500",
-  homeplus: "bg-orange-500",
-  other: "bg-gray-500",
+  offline: "bg-gray-500",
 };
+
+// 단위 타입
+export const UNIT_OPTIONS = ["g", "kg", "ml", "L", "개", "팩", "박스", "단"] as const;
+export type UnitType = typeof UNIT_OPTIONS[number];
 
 export interface ShoppingLink {
   id: number;
@@ -504,7 +533,8 @@ export interface ShoppingLink {
   shop_url: string;
   product_name?: string | null;
   price?: number | null;
-  unit?: string | null;
+  quantity?: number | null;  // 수량 (숫자)
+  unit?: string | null;      // 단위 (g, kg, ml, L, 개, 팩 등)
   is_active: boolean;
   created_at: string;
   updated_at?: string | null;
@@ -517,6 +547,7 @@ export interface ShoppingLinkCreate {
   shop_url: string;
   product_name?: string | null;
   price?: number | null;
+  quantity?: number | null;
   unit?: string | null;
   is_active?: boolean;
 }
@@ -526,7 +557,7 @@ export type CartItemStatus = "cart" | "purchased" | "shipping" | "in_fridge";
 
 export const CART_STATUS_LABELS: Record<CartItemStatus, string> = {
   cart: "장바구니",
-  purchased: "구매완료",
+  purchased: "사용완료",
   shipping: "배송중",
   in_fridge: "냉장고",
 };
@@ -561,6 +592,7 @@ export interface CartItemCreate {
   shopping_link_id?: number | null;
   quantity?: number;
   memo?: string | null;
+  purchased_at?: string | null;
 }
 
 export interface CartItemList {
@@ -599,11 +631,159 @@ export interface AdminIngredient {
   id: number;
   name: string;
   category?: string | null;
+  // 영양정보 (100g 기준)
+  serving_size?: string | null;
+  calories?: number | null;
+  carbohydrates?: number | null;
+  protein?: number | null;
+  fat?: number | null;
+  sodium?: number | null;
+  sugar?: number | null;
+  fiber?: number | null;
+  saturated_fat?: number | null;
+  cholesterol?: number | null;
+  // 가격 정보
+  price_per_unit?: number | null;
+  price_unit?: string | null;
+  // 기본 단위 (레시피에서 자동 적용)
+  default_unit?: string | null;
   created_at: string;
   updated_at?: string | null;
 }
 
+export interface AdminIngredientCreate {
+  name: string;
+  category?: string | null;
+  serving_size?: string | null;
+  calories?: number | null;
+  carbohydrates?: number | null;
+  protein?: number | null;
+  fat?: number | null;
+  sodium?: number | null;
+  sugar?: number | null;
+  fiber?: number | null;
+  saturated_fat?: number | null;
+  cholesterol?: number | null;
+  // 가격 정보
+  price_per_unit?: number | null;
+  price_unit?: string | null;
+  // 기본 단위 (레시피에서 자동 적용)
+  default_unit?: string | null;
+}
+
+export interface AdminIngredientUpdate extends Partial<AdminIngredientCreate> {}
+
 export interface AdminUserList {
-  items: User[];
+  users: User[];
   total: number;
+  page: number;
+  per_page: number;
+}
+
+// ===== Notification Types =====
+export type NotificationType = "expiring" | "expired" | "low_stock";
+
+export interface Notification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  fridgeItemId?: number;
+  ingredientName: string;
+  daysUntilExpiry?: number;
+  createdAt: string;
+  isRead: boolean;
+}
+
+export interface NotificationSummary {
+  total: number;
+  expiring: number;
+  expired: number;
+  lowStock: number;
+  notifications: Notification[];
+}
+
+// ===== Nutrition Dashboard Types =====
+export interface DailyNutrition {
+  date: string;
+  calories: number;
+  protein: number;
+  carbohydrates: number;
+  fat: number;
+  recipes_count: number;
+}
+
+export interface NutritionSummary {
+  period: "week" | "month";
+  start_date: string;
+  end_date: string;
+  days_count: number;
+  total_calories: number;
+  total_protein: number;
+  total_carbohydrates: number;
+  total_fat: number;
+  avg_calories: number;
+  avg_protein: number;
+  avg_carbohydrates: number;
+  avg_fat: number;
+  calories_percent: number;
+  protein_percent: number;
+  carbohydrates_percent: number;
+  fat_percent: number;
+  deficient_nutrients: string[];
+  daily_data: DailyNutrition[];
+}
+
+export interface RecommendedRecipe {
+  id: number;
+  title: string;
+  image_url?: string | null;
+  nutrient_amount: number;
+}
+
+export interface NutritionRecommendation {
+  message: string;
+  nutrient: string;
+  deficit_percent: number;
+  recommended_recipes: RecommendedRecipe[];
+}
+
+// ===== Expense Dashboard Types =====
+export interface CategoryExpense {
+  category: string;
+  total: number;
+  percentage: number;
+  items_count: number;
+}
+
+export interface MonthlyExpense {
+  year: number;
+  month: number;
+  total: number;
+  items_count: number;
+}
+
+export interface TopPurchase {
+  ingredient_name: string;
+  price: number;
+  quantity: number;
+  purchased_at: string;
+}
+
+export interface ExpenseSummary {
+  current_month: MonthlyExpense;
+  previous_month: MonthlyExpense | null;
+  change_amount: number;
+  change_percentage: number;
+  by_category: CategoryExpense[];
+  top_purchases: TopPurchase[];
+}
+
+export interface RecipeExpense {
+  recipe_id: number;
+  recipe_title: string;
+  recipe_image?: string | null;
+  total_cost: number;
+  times_cooked: number;
+  avg_cost_per_cook: number;
 }

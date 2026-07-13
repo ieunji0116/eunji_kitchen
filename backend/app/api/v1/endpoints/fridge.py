@@ -27,6 +27,7 @@ def _format_fridge_item(item) -> dict:
         "purchase_date": item.purchase_date,
         "expiry_date": item.expiry_date,
         "storage_location": item.storage_location,
+        "item_status": item.item_status,
         "memo": item.memo,
         "is_running_low": item.is_running_low,
         "created_at": item.created_at,
@@ -163,8 +164,162 @@ def remove_fridge_item(item_id: int, db: DbSession):
         raise NotFoundException("재료를 찾을 수 없습니다")
 
 
+# 상태별 조회
+@router.get("/by-status")
+def get_fridge_items_by_status(db: DbSession):
+    """상태별 냉장고 재료 조회 (in_fridge, shipping)"""
+    items = fridge_crud.get_all_with_ingredient(db)
+
+    result = {
+        "in_fridge": [],
+        "shipping": [],
+    }
+
+    for item in items:
+        status = item.item_status or "in_fridge"
+        if status in result:
+            result[status].append(_format_fridge_item(item))
+
+    return result
+
+
+# 상태 업데이트
+@router.patch("/{item_id}/status", response_model=FridgeItemResponse)
+def update_fridge_item_status(
+    item_id: int,
+    status: str = Query(..., description="상태 (in_fridge, shipping)"),
+    db: DbSession = None,
+):
+    """냉장고 재료 상태 변경"""
+    item = fridge_crud.get(db, item_id)
+    if not item:
+        raise NotFoundException("재료를 찾을 수 없습니다")
+
+    if status not in ["in_fridge", "shipping"]:
+        raise NotFoundException("유효하지 않은 상태입니다")
+
+    updated = fridge_crud.update(db, db_obj=item, obj_in={"item_status": status})
+    return _format_fridge_item(updated)
+
+
 # 대체 재료
 @router.get("/substitutes/{ingredient_id}", response_model=list[SubstituteResponse])
 def get_substitutes(ingredient_id: int, db: DbSession):
     """대체 재료 조회"""
     return substitute_crud.get_substitutes(db, ingredient_id=ingredient_id)
+
+
+# ==================== 유통기한 임박 알림 + 소비 레시피 추천 ====================
+
+@router.get("/expiring-alert")
+def get_expiring_alert(
+    db: DbSession,
+    days: int = Query(3, ge=1, le=30, description="유통기한 임박 기준 일수"),
+):
+    """
+    유통기한 임박 재료 알림 + 해당 재료를 사용하는 레시피 추천
+
+    - 유통기한이 N일 이내인 재료 조회
+    - 각 재료를 사용하는 레시피 자동 추천
+    - "이 재료 먼저 써야 해요!" 기능
+    """
+    from sqlalchemy import select
+    from sqlalchemy.orm import joinedload
+    from ....models import Recipe, RecipeIngredient
+
+    # 유통기한 임박 재료 조회
+    expiring_items = fridge_crud.get_expiring_soon(db, days=days)
+
+    if not expiring_items:
+        return {
+            "alert_count": 0,
+            "message": "유통기한 임박 재료가 없습니다!",
+            "items": [],
+        }
+
+    result_items = []
+    for item in expiring_items:
+        # 해당 재료를 사용하는 레시피 찾기
+        recommended_recipes = []
+        if item.ingredient_id:
+            stmt = (
+                select(RecipeIngredient)
+                .options(joinedload(RecipeIngredient.recipe))
+                .where(RecipeIngredient.ingredient_id == item.ingredient_id)
+            )
+            recipe_ingredients = list(db.scalars(stmt).all())
+
+            for ri in recipe_ingredients:
+                if ri.recipe:
+                    recommended_recipes.append({
+                        "recipe_id": ri.recipe.id,
+                        "recipe_title": ri.recipe.title,
+                        "recipe_image": ri.recipe.image_url,
+                        "cooking_time": ri.recipe.cooking_time,
+                        "difficulty": ri.recipe.difficulty,
+                    })
+
+        # 남은 일수 계산
+        from datetime import date
+        days_left = (item.expiry_date - date.today()).days if item.expiry_date else None
+
+        result_items.append({
+            "fridge_item": {
+                "id": item.id,
+                "name": item.name,
+                "quantity": item.quantity,
+                "unit": item.unit,
+                "expiry_date": item.expiry_date,
+                "days_left": days_left,
+                "storage_location": item.storage_location,
+            },
+            "urgency": "urgent" if days_left and days_left <= 1 else "warning",
+            "message": f"{'오늘까지!' if days_left == 0 else f'{days_left}일 남음'}" if days_left is not None else "",
+            "recommended_recipes": recommended_recipes[:5],  # 최대 5개
+        })
+
+    # 긴급도 순으로 정렬 (남은 일수 적은 순)
+    result_items.sort(key=lambda x: x["fridge_item"]["days_left"] or 999)
+
+    return {
+        "alert_count": len(result_items),
+        "message": f"유통기한 {days}일 이내 재료가 {len(result_items)}개 있어요!",
+        "items": result_items,
+    }
+
+
+@router.get("/use-first")
+def get_use_first_suggestions(db: DbSession):
+    """
+    "먼저 사용해야 할 재료" 대시보드용
+
+    - 유통기한 임박 재료 (3일 이내)
+    - 유통기한 지난 재료
+    - 각각에 대한 추천 레시피
+    """
+    from datetime import date
+
+    expiring = fridge_crud.get_expiring_soon(db, days=3)
+    expired = fridge_crud.get_expired(db)
+
+    def format_item(item):
+        days_left = (item.expiry_date - date.today()).days if item.expiry_date else None
+        return {
+            "id": item.id,
+            "name": item.name,
+            "quantity": item.quantity,
+            "expiry_date": item.expiry_date,
+            "days_left": days_left,
+            "storage_location": item.storage_location,
+        }
+
+    return {
+        "summary": {
+            "expiring_count": len(expiring),
+            "expired_count": len(expired),
+            "total_alert": len(expiring) + len(expired),
+        },
+        "expiring_soon": [format_item(item) for item in expiring],
+        "expired": [format_item(item) for item in expired],
+        "tip": "유통기한 임박 재료로 오늘 요리를 계획해보세요!" if expiring else None,
+    }

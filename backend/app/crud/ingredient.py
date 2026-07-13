@@ -1,4 +1,4 @@
-from sqlalchemy import select, or_, func
+from sqlalchemy import select, or_, func, case
 from sqlalchemy.orm import Session
 
 from .base import CRUDBase
@@ -49,7 +49,7 @@ class CRUDIngredient(CRUDBase[Ingredient, IngredientCreate, IngredientUpdate]):
         # 정확히 일치하는 것 먼저, 그 다음 부분 일치
         stmt = stmt.order_by(
             # 정확히 시작하는 것 우선
-            func.case(
+            case(
                 (Ingredient.name.ilike(f"{keyword}%"), 0),
                 else_=1
             ),
@@ -89,6 +89,30 @@ class CRUDIngredient(CRUDBase[Ingredient, IngredientCreate, IngredientUpdate]):
             ing = self.get_or_create(db, name=name.strip())
             ingredients.append(ing)
         return ingredients
+
+    def count_with_filters(
+        self,
+        db: Session,
+        *,
+        search: str | None = None,
+        category: str | None = None,
+    ) -> int:
+        """필터 조건에 맞는 재료 수 조회"""
+        stmt = select(func.count()).select_from(Ingredient)
+
+        if search:
+            search_pattern = f"%{search}%"
+            stmt = stmt.where(
+                or_(
+                    Ingredient.name.ilike(search_pattern),
+                    Ingredient.aliases.ilike(search_pattern),
+                )
+            )
+
+        if category:
+            stmt = stmt.where(Ingredient.category == category)
+
+        return db.scalar(stmt) or 0
 
 
 ingredient_crud = CRUDIngredient(Ingredient)

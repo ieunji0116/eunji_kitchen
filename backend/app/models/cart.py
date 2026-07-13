@@ -16,9 +16,7 @@ class ShopType:
     COUPANG = "coupang"
     KURLY = "kurly"
     NAVER = "naver"
-    EMART = "emart"
-    HOMEPLUS = "homeplus"
-    OTHER = "other"
+    OFFLINE = "offline"
 
     @classmethod
     def get_display_name(cls, shop_type: str) -> str:
@@ -26,15 +24,13 @@ class ShopType:
             cls.COUPANG: "쿠팡",
             cls.KURLY: "마켓컬리",
             cls.NAVER: "네이버쇼핑",
-            cls.EMART: "이마트몰",
-            cls.HOMEPLUS: "홈플러스",
-            cls.OTHER: "기타",
+            cls.OFFLINE: "오프라인 마트",
         }
         return names.get(shop_type, shop_type)
 
     @classmethod
     def all_types(cls) -> list[str]:
-        return [cls.COUPANG, cls.KURLY, cls.NAVER, cls.EMART, cls.HOMEPLUS, cls.OTHER]
+        return [cls.COUPANG, cls.KURLY, cls.NAVER, cls.OFFLINE]
 
 
 class CartItemStatus:
@@ -59,6 +55,37 @@ class CartItemStatus:
         return [cls.CART, cls.PURCHASED, cls.SHIPPING, cls.IN_FRIDGE]
 
 
+class UnitType:
+    """단위 타입"""
+    G = "g"  # 그램
+    KG = "kg"  # 킬로그램
+    ML = "ml"  # 밀리리터
+    L = "L"  # 리터
+    EA = "개"  # 개
+    PACK = "팩"  # 팩
+    BOX = "박스"  # 박스
+    BUNCH = "단"  # 단 (파, 시금치 등)
+
+    @classmethod
+    def all_units(cls) -> list[str]:
+        return [cls.G, cls.KG, cls.ML, cls.L, cls.EA, cls.PACK, cls.BOX, cls.BUNCH]
+
+    @classmethod
+    def get_base_unit(cls, unit: str) -> tuple[str, Decimal]:
+        """기본 단위와 변환 비율 반환 (g, ml 기준)"""
+        conversions = {
+            cls.G: (cls.G, Decimal(1)),
+            cls.KG: (cls.G, Decimal(1000)),
+            cls.ML: (cls.ML, Decimal(1)),
+            cls.L: (cls.ML, Decimal(1000)),
+            cls.EA: (cls.EA, Decimal(1)),
+            cls.PACK: (cls.PACK, Decimal(1)),
+            cls.BOX: (cls.BOX, Decimal(1)),
+            cls.BUNCH: (cls.BUNCH, Decimal(1)),
+        }
+        return conversions.get(unit, (unit, Decimal(1)))
+
+
 class IngredientShoppingLink(BaseModel):
     """재료별 쇼핑몰 링크 (관리자가 관리)"""
     __tablename__ = "ingredient_shopping_links"
@@ -69,8 +96,20 @@ class IngredientShoppingLink(BaseModel):
     shop_url: Mapped[str] = mapped_column(Text, nullable=False)  # 상품 링크
     product_name: Mapped[str | None] = mapped_column(String(255), nullable=True)  # 상품명
     price: Mapped[Decimal | None] = mapped_column(Numeric(10, 0), nullable=True)  # 가격
-    unit: Mapped[str | None] = mapped_column(String(50), nullable=True)  # 단위 (예: 1kg, 500g)
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)  # 수량 (숫자)
+    unit: Mapped[str | None] = mapped_column(String(20), nullable=True)  # 단위 (g, kg, ml, L, 개, 팩 등)
     is_active: Mapped[bool] = mapped_column(default=True)  # 활성화 여부
+
+    @property
+    def price_per_base_unit(self) -> Decimal | None:
+        """기본 단위당 가격 계산 (g당, ml당, 개당 등)"""
+        if not self.price or not self.quantity or self.quantity == 0:
+            return None
+        base_unit, ratio = UnitType.get_base_unit(self.unit or "g")
+        total_base = self.quantity * ratio
+        if total_base == 0:
+            return None
+        return self.price / total_base
 
     # Relationships
     ingredient: Mapped["Ingredient"] = relationship()

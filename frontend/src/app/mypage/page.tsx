@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Loading, Empty } from "@/components/ui";
+import { Loading, Empty } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { cookingApi } from "@/lib/api";
 import { CookingRecord, GRADE_LABELS } from "@/types";
 
-type TabType = "profile" | "diary" | "records" | "stats";
+type TabType = "profile" | "diary" | "stats";
 
 export default function MyPage() {
   const router = useRouter();
@@ -55,12 +55,11 @@ export default function MyPage() {
     }
   };
 
-  // 다이어리용 이미지가 있는 기록만 필터링
-  const diaryRecords = records.filter((r) => r.photo_url);
+  const [selectedRecord, setSelectedRecord] = useState<CookingRecord | null>(null);
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-[60vh] flex items-center justify-center">
         <Loading text="로딩 중..." />
       </div>
     );
@@ -71,11 +70,11 @@ export default function MyPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto py-6 px-4">
+    <div className="space-y-6">
       {/* 프로필 헤더 */}
-      <div className="bg-white rounded-xl shadow-sm p-6 mb-6">
-        <div className="flex items-center gap-6">
-          <div className="w-20 h-20 rounded-full bg-primary-100 flex items-center justify-center text-4xl">
+      <div className="card p-6">
+        <div className="flex flex-col sm:flex-row items-center gap-6">
+          <div className="w-24 h-24 rounded-full bg-gray-100 flex items-center justify-center text-4xl font-bold text-gray-400">
             {user.profile_image ? (
               <img
                 src={user.profile_image}
@@ -86,47 +85,39 @@ export default function MyPage() {
               user.username.charAt(0).toUpperCase()
             )}
           </div>
-          <div className="flex-1">
+          <div className="flex-1 text-center sm:text-left">
             <h1 className="text-2xl font-bold text-gray-900">{user.username}</h1>
             <p className="text-gray-500">{user.email}</p>
-            <div className="flex items-center gap-2 mt-2">
-              <span className={`px-2 py-1 rounded text-xs font-medium ${
-                user.grade === "diamond" ? "bg-purple-100 text-purple-700" :
-                user.grade === "platinum" ? "bg-blue-100 text-blue-700" :
-                user.grade === "gold" ? "bg-yellow-100 text-yellow-700" :
-                user.grade === "silver" ? "bg-gray-100 text-gray-700" :
-                "bg-orange-100 text-orange-700"
-              }`}>
-                {GRADE_LABELS[user.grade]}
-              </span>
+            <div className="flex items-center justify-center sm:justify-start gap-2 mt-3">
+              <span className="badge badge-gray">{GRADE_LABELS[user.grade]}</span>
               <span className="text-sm text-gray-500">
                 요리 {user.total_cooking_count}회
               </span>
             </div>
           </div>
-          <Button variant="secondary" onClick={handleLogout}>
+          <button onClick={handleLogout} className="btn btn-secondary">
             로그아웃
-          </Button>
+          </button>
         </div>
       </div>
 
       {/* 탭 네비게이션 */}
-      <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-xl">
+      <div className="flex gap-1 p-1 bg-gray-100">
         {([
-          { key: "profile", label: "프로필" },
-          { key: "diary", label: "다이어리" },
-          { key: "records", label: "요리 기록" },
-          { key: "stats", label: "통계" },
-        ] as { key: TabType; label: string }[]).map((tab) => (
+          { key: "profile", label: "프로필", icon: "👤" },
+          { key: "diary", label: "다이어리", icon: "📸" },
+          { key: "stats", label: "통계", icon: "📊" },
+        ] as { key: TabType; label: string; icon: string }[]).map((tab) => (
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition ${
+            className={`flex-1 px-4 py-2.5 text-sm font-medium transition-all ${
               activeTab === tab.key
-                ? "bg-white shadow text-primary-600"
-                : "text-gray-600 hover:text-gray-900"
+                ? "bg-white shadow-sm text-gray-900"
+                : "text-gray-500 hover:text-gray-700"
             }`}
           >
+            <span className="hidden sm:inline mr-1.5">{tab.icon}</span>
             {tab.label}
           </button>
         ))}
@@ -139,39 +130,23 @@ export default function MyPage() {
         <>
           {/* 프로필 탭 */}
           {activeTab === "profile" && (
-            <div className="bg-white rounded-xl shadow-sm p-6">
-              <h2 className="text-lg font-bold mb-4">내 정보</h2>
-              <div className="space-y-4">
-                <div className="flex justify-between py-3 border-b">
-                  <span className="text-gray-500">이름</span>
-                  <span className="font-medium">{user.full_name || "-"}</span>
-                </div>
-                <div className="flex justify-between py-3 border-b">
-                  <span className="text-gray-500">이메일</span>
-                  <span className="font-medium">{user.email}</span>
-                </div>
-                <div className="flex justify-between py-3 border-b">
-                  <span className="text-gray-500">닉네임</span>
-                  <span className="font-medium">{user.username}</span>
-                </div>
-                <div className="flex justify-between py-3 border-b">
-                  <span className="text-gray-500">등급</span>
-                  <span className="font-medium">{GRADE_LABELS[user.grade]}</span>
-                </div>
-                <div className="flex justify-between py-3 border-b">
-                  <span className="text-gray-500">총 요리 횟수</span>
-                  <span className="font-medium">{user.total_cooking_count}회</span>
-                </div>
-                <div className="flex justify-between py-3 border-b">
-                  <span className="text-gray-500">등록한 레시피</span>
-                  <span className="font-medium">{user.total_recipes}개</span>
-                </div>
-                <div className="flex justify-between py-3">
-                  <span className="text-gray-500">가입일</span>
-                  <span className="font-medium">
-                    {new Date(user.created_at).toLocaleDateString("ko-KR")}
-                  </span>
-                </div>
+            <div className="card p-6">
+              <h2 className="text-lg font-bold text-gray-900 mb-6">내 정보</h2>
+              <div className="divide-y divide-gray-100">
+                {[
+                  { label: "사용자명", value: user.username },
+                  { label: "이메일", value: user.email },
+                  { label: "이름", value: user.full_name || "-" },
+                  { label: "등급", value: GRADE_LABELS[user.grade] },
+                  { label: "총 요리 횟수", value: `${user.total_cooking_count}회` },
+                  { label: "등록한 레시피", value: `${user.total_recipes}개` },
+                  { label: "가입일", value: new Date(user.created_at).toLocaleDateString("ko-KR") },
+                ].map((item, i) => (
+                  <div key={i} className="flex justify-between py-4">
+                    <span className="text-gray-500">{item.label}</span>
+                    <span className="font-medium text-gray-900">{item.value}</span>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -179,70 +154,14 @@ export default function MyPage() {
           {/* 다이어리 탭 */}
           {activeTab === "diary" && (
             <div>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold">나의 요리 다이어리</h2>
-                <p className="text-sm text-gray-500">{diaryRecords.length}개의 요리</p>
-              </div>
-
-              {diaryRecords.length === 0 ? (
-                <Empty
-                  icon="📸"
-                  title="아직 요리 사진이 없어요"
-                  description="요리를 완성하고 사진을 촬영해보세요!"
-                />
-              ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  {diaryRecords.map((record) => (
-                    <div
-                      key={record.id}
-                      className="relative aspect-square rounded-xl overflow-hidden group cursor-pointer"
-                      onClick={() => router.push(`/recipes/${record.recipe_id}`)}
-                    >
-                      <img
-                        src={record.photo_url!}
-                        alt={record.recipe.title}
-                        className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                        <div className="absolute bottom-0 left-0 right-0 p-4">
-                          <p className="text-white font-medium truncate">
-                            {record.recipe.title}
-                          </p>
-                          <p className="text-white/70 text-sm">
-                            {new Date(record.cooked_at).toLocaleDateString("ko-KR")}
-                          </p>
-                          {record.rating && (
-                            <div className="flex items-center gap-1 mt-1">
-                              {[...Array(5)].map((_, i) => (
-                                <span
-                                  key={i}
-                                  className={i < record.rating! ? "text-yellow-400" : "text-gray-400"}
-                                >
-                                  ★
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* 요리 기록 탭 */}
-          {activeTab === "records" && (
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold">요리 기록</h2>
-                <p className="text-sm text-gray-500">{records.length}개의 기록</p>
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-lg font-bold text-gray-900">나의 요리 다이어리</h2>
+                <span className="text-sm text-gray-500">{records.length}개의 요리</span>
               </div>
 
               {records.length === 0 ? (
                 <Empty
-                  icon="🍳"
+                  icon="📸"
                   title="아직 요리 기록이 없어요"
                   description="요리 모드로 요리를 시작해보세요!"
                 />
@@ -251,46 +170,140 @@ export default function MyPage() {
                   {records.map((record) => (
                     <div
                       key={record.id}
-                      className="bg-white rounded-xl shadow-sm p-4 flex gap-4 cursor-pointer hover:shadow-md transition"
-                      onClick={() => router.push(`/recipes/${record.recipe_id}`)}
+                      className="card card-hover p-4 cursor-pointer"
+                      onClick={() => setSelectedRecord(record)}
                     >
-                      {record.photo_url ? (
-                        <img
-                          src={record.photo_url}
-                          alt={record.recipe.title}
-                          className="w-20 h-20 rounded-lg object-cover"
-                        />
-                      ) : (
-                        <div className="w-20 h-20 rounded-lg bg-gray-100 flex items-center justify-center text-2xl">
-                          🍽️
+                      <div className="flex gap-4">
+                        {record.photo_url ? (
+                          <img
+                            src={record.photo_url}
+                            alt={record.recipe.title}
+                            className="w-24 h-24 object-cover flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="w-24 h-24 bg-gray-100 flex items-center justify-center text-3xl flex-shrink-0">
+                            🍽️
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-bold text-gray-900 truncate">{record.recipe.title}</h3>
+                          <p className="text-sm text-gray-500 mt-1">
+                            {new Date(record.cooked_at).toLocaleDateString("ko-KR", {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                              weekday: "short",
+                            })}
+                          </p>
+                          {record.rating && (
+                            <div className="flex items-center gap-0.5 mt-2">
+                              {[...Array(5)].map((_, i) => (
+                                <span
+                                  key={i}
+                                  className={`text-sm ${i < record.rating! ? "text-yellow-400" : "text-gray-200"}`}
+                                >
+                                  ★
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {record.taste_memo && (
+                            <p className="text-sm text-gray-600 mt-2 line-clamp-2">{record.taste_memo}</p>
+                          )}
                         </div>
-                      )}
-                      <div className="flex-1">
-                        <h3 className="font-medium text-gray-900">{record.recipe.title}</h3>
-                        <p className="text-sm text-gray-500">
-                          {new Date(record.cooked_at).toLocaleDateString("ko-KR")}
-                          {record.servings && ` · ${record.servings}인분`}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 기록 상세 모달 */}
+              {selectedRecord && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                  <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto">
+                    {/* 이미지 */}
+                    {selectedRecord.photo_url ? (
+                      <img
+                        src={selectedRecord.photo_url}
+                        alt={selectedRecord.recipe.title}
+                        className="w-full aspect-video object-cover"
+                      />
+                    ) : (
+                      <div className="w-full aspect-video bg-gray-100 flex items-center justify-center text-6xl">
+                        🍽️
+                      </div>
+                    )}
+
+                    <div className="p-6 space-y-4">
+                      {/* 제목 및 날짜 */}
+                      <div>
+                        <h3 className="text-xl font-bold text-gray-900">{selectedRecord.recipe.title}</h3>
+                        <p className="text-gray-500 mt-1">
+                          {new Date(selectedRecord.cooked_at).toLocaleDateString("ko-KR", {
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                            weekday: "long",
+                          })}
                         </p>
-                        {record.rating && (
-                          <div className="flex items-center gap-1 mt-1">
+                      </div>
+
+                      {/* 별점 */}
+                      {selectedRecord.rating && (
+                        <div>
+                          <p className="text-sm font-medium text-gray-700 mb-1">맛 평가</p>
+                          <div className="flex items-center gap-1">
                             {[...Array(5)].map((_, i) => (
                               <span
                                 key={i}
-                                className={`text-sm ${i < record.rating! ? "text-yellow-400" : "text-gray-300"}`}
+                                className={`text-2xl ${i < selectedRecord.rating! ? "text-yellow-400" : "text-gray-200"}`}
                               >
                                 ★
                               </span>
                             ))}
                           </div>
-                        )}
-                        {record.taste_memo && (
-                          <p className="text-sm text-gray-600 mt-2 line-clamp-2">
-                            {record.taste_memo}
-                          </p>
-                        )}
+                        </div>
+                      )}
+
+                      {/* 메모 */}
+                      {selectedRecord.taste_memo && (
+                        <div>
+                          <p className="text-sm font-medium text-gray-700 mb-1">맛 메모</p>
+                          <p className="text-gray-600">{selectedRecord.taste_memo}</p>
+                        </div>
+                      )}
+
+                      {selectedRecord.improvement_memo && (
+                        <div>
+                          <p className="text-sm font-medium text-gray-700 mb-1">개선할 점</p>
+                          <p className="text-gray-600">{selectedRecord.improvement_memo}</p>
+                        </div>
+                      )}
+
+                      {selectedRecord.family_feedback && (
+                        <div>
+                          <p className="text-sm font-medium text-gray-700 mb-1">가족 피드백</p>
+                          <p className="text-gray-600">{selectedRecord.family_feedback}</p>
+                        </div>
+                      )}
+
+                      {/* 버튼 */}
+                      <div className="flex gap-3 pt-4">
+                        <button
+                          onClick={() => router.push(`/recipes/${selectedRecord.recipe_id}`)}
+                          className="flex-1 btn btn-secondary"
+                        >
+                          레시피 보기
+                        </button>
+                        <button
+                          onClick={() => setSelectedRecord(null)}
+                          className="flex-1 btn btn-primary"
+                        >
+                          닫기
+                        </button>
                       </div>
                     </div>
-                  ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -300,56 +313,44 @@ export default function MyPage() {
           {activeTab === "stats" && stats && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="bg-white rounded-xl shadow-sm p-6 text-center">
-                  <p className="text-3xl font-bold text-primary-600">{stats.total_cooked}</p>
-                  <p className="text-sm text-gray-500 mt-1">총 요리 횟수</p>
-                </div>
-                <div className="bg-white rounded-xl shadow-sm p-6 text-center">
-                  <p className="text-3xl font-bold text-primary-600">
-                    {stats.average_rating ? stats.average_rating.toFixed(1) : "-"}
-                  </p>
-                  <p className="text-sm text-gray-500 mt-1">평균 별점</p>
-                </div>
-                <div className="bg-white rounded-xl shadow-sm p-6 text-center">
-                  <p className="text-3xl font-bold text-primary-600">{diaryRecords.length}</p>
-                  <p className="text-sm text-gray-500 mt-1">다이어리 사진</p>
-                </div>
-                <div className="bg-white rounded-xl shadow-sm p-6 text-center">
-                  <p className="text-3xl font-bold text-primary-600">{stats.most_cooked_count}</p>
-                  <p className="text-sm text-gray-500 mt-1">최다 요리 횟수</p>
-                </div>
+                {[
+                  { value: stats.total_cooked, label: "총 요리 횟수" },
+                  { value: stats.average_rating ? stats.average_rating.toFixed(1) : "-", label: "평균 별점" },
+                  { value: records.filter(r => r.photo_url).length, label: "다이어리 사진" },
+                  { value: stats.most_cooked_count, label: "최다 요리 횟수" },
+                ].map((item, i) => (
+                  <div key={i} className="card p-6 text-center">
+                    <p className="text-3xl font-bold text-gray-900">{item.value}</p>
+                    <p className="text-sm text-gray-500 mt-1">{item.label}</p>
+                  </div>
+                ))}
               </div>
 
-              <div className="bg-white rounded-xl shadow-sm p-6">
-                <h3 className="font-bold mb-4">요리 활동 요약</h3>
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">🍳</span>
+              <div className="card p-6">
+                <h3 className="font-bold text-gray-900 mb-4">요리 활동 요약</h3>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center text-xl">
+                      🍳
+                    </div>
                     <div>
-                      <p className="font-medium">총 {stats.total_cooked}번의 요리를 완성했어요!</p>
+                      <p className="font-medium text-gray-900">총 {stats.total_cooked}번의 요리를 완성했어요!</p>
                       <p className="text-sm text-gray-500">꾸준히 요리하고 계시네요</p>
                     </div>
                   </div>
                   {stats.average_rating && (
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">⭐</span>
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center text-xl">
+                        ⭐
+                      </div>
                       <div>
-                        <p className="font-medium">평균 별점 {stats.average_rating.toFixed(1)}점</p>
+                        <p className="font-medium text-gray-900">평균 별점 {stats.average_rating.toFixed(1)}점</p>
                         <p className="text-sm text-gray-500">
                           {stats.average_rating >= 4.5 ? "최고의 요리사시네요!" :
                            stats.average_rating >= 4 ? "맛있는 요리를 만들고 계세요!" :
                            stats.average_rating >= 3 ? "점점 실력이 늘고 있어요!" :
                            "더 노력해봐요!"}
                         </p>
-                      </div>
-                    </div>
-                  )}
-                  {diaryRecords.length > 0 && (
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">📸</span>
-                      <div>
-                        <p className="font-medium">{diaryRecords.length}개의 요리 사진</p>
-                        <p className="text-sm text-gray-500">멋진 요리 다이어리를 만들고 있어요</p>
                       </div>
                     </div>
                   )}

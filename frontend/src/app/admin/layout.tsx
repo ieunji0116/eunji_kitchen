@@ -9,9 +9,7 @@ import { Loading } from "@/components/ui";
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "대시보드", icon: "📊" },
   { href: "/admin/ingredients", label: "재료 관리", icon: "🥬" },
-  { href: "/admin/shopping-links", label: "쇼핑 링크", icon: "🔗" },
   { href: "/admin/users", label: "회원 관리", icon: "👥" },
-  { href: "/admin/nutrition", label: "영양정보", icon: "📈" },
 ];
 
 export default function AdminLayout({

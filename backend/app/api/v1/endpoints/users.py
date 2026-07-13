@@ -63,7 +63,7 @@ def list_users(
     """사용자 목록 조회 (관리자)"""
     skip = (page - 1) * per_page
     users = user_crud.user.get_multi(db, skip=skip, limit=per_page)
-    total = len(user_crud.user.get_multi(db, skip=0, limit=10000))  # TODO: count query
+    total = user_crud.user.count(db)
 
     return {
         "users": users,

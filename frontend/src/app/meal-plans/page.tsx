@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Calendar, AddMealModal } from "@/components/meal-plan";
-import { Button, Loading } from "@/components/ui";
-import { mealPlansApi, shoppingApi } from "@/lib/api";
+import { Loading } from "@/components/ui";
+import { mealPlansApi } from "@/lib/api";
 import { MonthCalendar, MealType, MealPlanItem } from "@/types";
 
 export default function MealPlansPage() {
@@ -20,12 +20,18 @@ export default function MealPlansPage() {
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedMealType, setSelectedMealType] = useState<MealType>("lunch");
 
+  // 식단표의 총 식비 계산 (각 날짜의 cost 합계)
+  const monthlyExpense = useMemo(() => {
+    if (!calendar?.days) return 0;
+    return calendar.days.reduce((sum, day) => sum + (day.cost || 0), 0);
+  }, [calendar?.days]);
+
   const loadCalendar = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await mealPlansApi.getCalendar(year, month);
-      setCalendar(data);
+      const calendarData = await mealPlansApi.getCalendar(year, month);
+      setCalendar(calendarData);
     } catch (err) {
       setError("식단표를 불러오는 중 오류가 발생했습니다");
     } finally {
@@ -110,40 +116,35 @@ export default function MealPlansPage() {
     loadCalendar();
   };
 
-  const handleGenerateShoppingList = async () => {
-    if (!calendar?.meal_plan_id) {
-      alert("먼저 식단표에 메뉴를 추가해주세요");
-      return;
-    }
-    try {
-      const list = await shoppingApi.generateFromMealPlan(calendar.meal_plan_id);
-      router.push(`/shopping/${list.id}`);
-    } catch (err) {
-      alert("장보기 목록 생성 중 오류가 발생했습니다");
-    }
-  };
-
   if (isLoading) {
     return <Loading text="식단표를 불러오는 중..." />;
   }
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">식단표</h1>
-        <Button onClick={handleGenerateShoppingList} variant="outline">
-          🛒 장보기 목록 생성
-        </Button>
+    <div className="space-y-6">
+      {/* 헤더 */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-neutral-900">식단표</h1>
+          <p className="text-sm text-neutral-500 mt-1">월별 식사 계획을 관리하세요</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="text-right">
+            <p className="text-xs text-neutral-500 uppercase tracking-wider">이달의 총 식비</p>
+            <p className="text-xl font-bold text-neutral-900">{monthlyExpense.toLocaleString()}원</p>
+          </div>
+        </div>
       </div>
 
       {error && (
-        <div className="bg-red-50 text-red-600 p-4 rounded-lg mb-6">{error}</div>
+        <div className="bg-red-50 border border-red-200 text-red-700 p-4">{error}</div>
       )}
 
       <Calendar
         year={year}
         month={month}
         days={calendar?.days || []}
+        monthlyExpense={monthlyExpense}
         onPrevMonth={handlePrevMonth}
         onNextMonth={handleNextMonth}
         onAddMeal={handleAddMeal}
