@@ -19,7 +19,8 @@
       "Bash(docker ps:*)",
       "Bash(docker restart:*)",
       "Bash(python:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
     ]
   }
 }

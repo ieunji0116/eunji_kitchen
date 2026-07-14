@@ -212,6 +212,9 @@ class CRUDMealPlan(CRUDBase[MealPlan, MealPlanCreate, MealPlanUpdate]):
 
                     # 비용 합산
                     days[meal.meal_date]["cost"] += recipe_cost_cache[meal.recipe_id]
+                # 직접 입력한 식사의 비용 합산
+                elif meal.custom_meal_cost:
+                    days[meal.meal_date]["cost"] += meal.custom_meal_cost
 
         # 각 날짜의 영양 평가 및 비용 변환
         for day_data in days.values():
@@ -250,6 +253,7 @@ class CRUDMealPlan(CRUDBase[MealPlan, MealPlanCreate, MealPlanUpdate]):
                 meal_type=meal_data.meal_type,
                 recipe_id=meal_data.recipe_id,
                 custom_meal_name=meal_data.custom_meal_name,
+                custom_meal_cost=meal_data.custom_meal_cost,
                 memo=meal_data.memo,
             )
             db.add(meal_item)
@@ -265,6 +269,7 @@ class CRUDMealPlan(CRUDBase[MealPlan, MealPlanCreate, MealPlanUpdate]):
             meal_type=meal_in.meal_type,
             recipe_id=meal_in.recipe_id,
             custom_meal_name=meal_in.custom_meal_name,
+            custom_meal_cost=meal_in.custom_meal_cost,
             memo=meal_in.memo,
         )
         db.add(meal_item)

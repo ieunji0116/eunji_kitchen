@@ -23,6 +23,7 @@ class MealPlanItemBase(BaseSchema):
     meal_type: MealTypeEnum
     recipe_id: int | None = None
     custom_meal_name: str | None = None
+    custom_meal_cost: int | None = None
     memo: str | None = None
 
 
@@ -35,6 +36,7 @@ class MealPlanItemUpdate(BaseSchema):
     meal_type: MealTypeEnum | None = None
     recipe_id: int | None = None
     custom_meal_name: str | None = None
+    custom_meal_cost: int | None = None
     memo: str | None = None
 
 

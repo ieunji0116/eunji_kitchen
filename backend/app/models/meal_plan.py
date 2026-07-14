@@ -1,7 +1,7 @@
 from datetime import date
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import Date, Enum, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import BaseModel
@@ -51,6 +51,7 @@ class MealPlanItem(Base):
     meal_date: Mapped[date] = mapped_column(Date, nullable=False)
     meal_type: Mapped[str] = mapped_column(String(20), nullable=False)  # breakfast, lunch, dinner, snack
     custom_meal_name: Mapped[str | None] = mapped_column(String(200), nullable=True)  # 레시피 없이 직접 입력
+    custom_meal_cost: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 직접 입력한 식사 비용
     memo: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Relationships

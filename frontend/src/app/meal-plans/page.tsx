@@ -83,7 +83,7 @@ export default function MealPlansPage() {
     }
   };
 
-  const handleAddMealSubmit = async (data: { recipe_id?: number; custom_meal_name?: string }) => {
+  const handleAddMealSubmit = async (data: { recipe_id?: number; custom_meal_name?: string; custom_meal_cost?: number }) => {
     if (!calendar?.meal_plan_id) {
       // 식단표가 없으면 생성
       try {
